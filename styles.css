@@ -223,3 +223,125 @@ details.card summary{cursor:pointer}
 .bd.tap{cursor:pointer;border:1px solid #9cc7ab;background:#dcefe3;user-select:none}.bd.tap:after{content:" ▾"}.bd.tap.o:after{content:" ▴"}
 .names{background:#f7f9f7;border:1px solid var(--line);border-radius:8px;margin:2px 0 8px;padding:4px 10px}
 .names div{padding:5px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:15px}.names div:first-child{border-top:0}.names small{color:var(--mut)}
+
+/* ================= نظام التصميم الموحد =================
+   هيدر الشاشة الأخضر الثابت · تبويبات 44 · شرائح فلاتر بتتزحلق · صفوف 72 بسطرين
+   · أزرار لمس 44/46/48 · شيت سفلي (يتقفل بالخلفية أو ✕) · زر عائم */
+:root{--g:#1d5c46;--t1:44px;--t2:46px;--t3:48px}
+button.s{min-height:var(--t1);min-width:var(--t1);padding:4px 12px;border-radius:10px}
+button.p{min-height:var(--t3);border-radius:12px}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select{min-height:var(--t2)}
+/* هيدر الشاشة */
+.ah{position:sticky;top:0;z-index:9;margin:-16px -16px 12px;background:var(--g);color:#fff;padding:8px 16px 10px;box-shadow:0 2px 10px #0002}
+.ah-t{display:flex;align-items:center;gap:10px;min-height:var(--t3)}
+.ah-t>b{font-size:18px;flex:1;min-width:0;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ah-n{font-size:20px;font-weight:700;color:var(--gold);white-space:nowrap;line-height:1.2;text-align:center}
+.ah-n small{display:block;font-size:11px;font-weight:400;color:#cfe0d8}
+.ah-b{min-height:var(--t1);min-width:var(--t1);border:0;border-radius:12px;background:var(--gold);color:var(--ink);font:inherit;font-weight:700;padding:0 14px;flex:none;cursor:pointer}
+.ah-b:disabled{opacity:.5}
+.ah-s{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:#d6e6de;flex-wrap:wrap}
+.ah-s input,.ah-s select{margin:0;flex:1;min-width:0;width:auto;background:#ffffff1f;border-color:#ffffff40;color:#fff;color-scheme:dark;min-height:var(--t1);padding:6px 10px}
+.ah-s select option{color:var(--ink)}
+.ah-p{height:6px;background:#ffffff2e;border-radius:6px;overflow:hidden;margin-top:8px}
+.ah-p i{display:block;height:100%;background:var(--gold);border-radius:6px;transition:width .3s}
+/* تبويبات */
+.tb{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:10px}
+.tb button{flex:1;min-height:var(--t1);border:0;border-radius:9px;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--mut);padding:0 6px;cursor:pointer}
+.tb button.on{background:var(--g);color:#fff}
+.tb.g2{display:grid;grid-template-columns:1fr 1fr}
+/* شرائح الفلاتر */
+.chs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 10px;padding:2px 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+.chs::-webkit-scrollbar{display:none}
+.chp{flex:none;min-height:var(--t1);border:1px solid var(--line);background:#fff;border-radius:999px;padding:0 16px;font:inherit;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;scroll-snap-align:start;cursor:pointer}
+.chp.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chp i{font-style:normal;font-size:12px;opacity:.75;margin-inline-start:4px}
+/* أعداد صغيرة */
+.sts{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.sts span{font-size:13px;border-radius:999px;padding:2px 12px;border:1px solid var(--line);background:#fff}
+.sts .ok{background:#e3f4ea;color:#1b7a43;border-color:#b9e2c9}.sts .no{background:#f9e3df;color:var(--red);border-color:#efc3bc}.sts .ex{background:#fbf1da;color:#8a6212;border-color:#ecd7a4}
+/* قوايم وصفوف 72 */
+.lst{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 6px;font-size:14px;font-weight:700;color:var(--ink)}
+.gh small{font-weight:400;color:var(--mut);font-size:12.5px}
+.r2{display:flex;align-items:center;gap:12px;min-height:72px;padding:10px 14px;border-top:1px solid var(--line);background:#fff;flex-wrap:nowrap}
+.lst>.r2:first-child,.lst>.row:first-child{border-top:0}
+.r2>.m{flex:1;min-width:0}
+.r2 .t{display:block;font-weight:700;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r2 .u{display:block;color:var(--mut);font-size:13px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r2.tap{cursor:pointer}.r2.tap:active{background:#f6f8f6}
+.r2 .go{color:var(--mut);font-size:18px;flex:none}
+.r2 .acts{flex-wrap:nowrap}
+.r2.off{opacity:.6}
+.ib{min-width:var(--t1);min-height:var(--t1);border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-size:18px;display:inline-grid;place-items:center;color:var(--ink);text-decoration:none;flex:none;cursor:pointer;padding:0}
+.ib.on{background:#e3f4ea;border-color:#b9e2c9}
+/* صف حضور: الاسم فوق وزرار 3 حالات بعرض الشاشة */
+.lst>.row.ar{display:block;padding:10px 14px 12px;border-top:1px solid var(--line)}
+.lst>.row.ar:first-child{border-top:0}
+.ar .who{min-height:52px}
+.ar .who>div{line-height:1.45;font-weight:700}
+.ar .who small{font-weight:400}
+.avb{border:0;padding:0;background:none;border-radius:50%;flex:none;cursor:pointer;min-width:var(--t1);min-height:var(--t1);display:grid;place-items:center}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.tri button{min-height:var(--t2);border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
+.tri button.on.k1{background:#1b7a43;border-color:#1b7a43;color:#fff}
+.tri button.on.k2{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.tri button.on.k3{background:var(--red);border-color:var(--red);color:#fff}
+/* أزرار لمس */
+.b48{display:block;width:100%;min-height:var(--t3);border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:700;color:var(--ink);margin:0 0 10px;cursor:pointer}
+.b48.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.b48.warn{background:#fff6f4;border-color:#efc3bc;color:var(--red)}
+.b48:disabled{opacity:.5}
+/* زر عائم */
+.fab{position:fixed;left:16px;bottom:calc(90px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;border:0;background:var(--gold);color:var(--ink);font-size:30px;line-height:1;font-weight:700;box-shadow:0 6px 18px #0003;z-index:19;cursor:pointer}
+@media (min-width:760px){.fab{left:calc(50% - 360px + 16px)}}
+/* الشيت السفلي */
+.sheet-h{position:sticky;top:-14px;background:var(--bg);margin:-14px -16px 8px;padding:12px 16px 8px;z-index:1}
+.sheet-h button{width:var(--t1);height:var(--t1);font-size:16px;cursor:pointer}
+.sheet .card{margin-bottom:10px}
+.sact{display:grid;gap:8px}
+.sact button,.sact a{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--t3);border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-weight:600;color:var(--ink);padding:0 14px;text-align:right;text-decoration:none;cursor:pointer}
+.sact button.on{background:#e3f4ea;border-color:#b9e2c9}
+.sdel{margin-top:18px;padding-top:12px;border-top:1px dashed #e3b9b2}
+.sdel button{width:100%;min-height:var(--t3);border:1px solid #efc3bc;border-radius:12px;background:#fff6f4;color:var(--red);font:inherit;font-weight:700;cursor:pointer}
+.sdel small{display:block;color:var(--mut);margin-top:6px;font-size:12.5px}
+/* المزيد: بلاطات 64 تلاتة في السطر */
+.sg{grid-template-columns:repeat(3,1fr)}
+.sg button{min-height:64px;justify-content:center}
+@media (max-width:380px){.sg{grid-template-columns:repeat(3,1fr)}}
+/* الرئيسية */
+.k4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.k4>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center;cursor:pointer;min-height:72px}
+.k4 b{display:block;font-size:22px;line-height:1.3}.k4 span{display:block;font-size:11.5px;color:var(--mut);line-height:1.35}
+@media print{.ah,.fab,.chs,.tb{display:none!important}}
+.avb{position:relative}
+.avb::after{content:'📷';position:absolute;bottom:-3px;left:-4px;font-size:11px;line-height:1;background:#fff;border:1px solid var(--line);border-radius:50%;padding:2px}
+.card.gcard{background:none;border:0;padding:0;margin:0}
+span.avb::after{display:none}
+.k4 i{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:var(--mut);margin-top:2px}
+.hero p+p{margin-top:4px;font-size:12px}
+.cdet{padding:0 14px 10px;background:#faf8f1;border-top:1px solid var(--line)}
+.cdet .srv.open{background:none;margin:0;padding:0}
+.tgl{display:flex;gap:10px;align-items:center;min-height:var(--t1);margin:4px 0 8px;font-weight:600;cursor:pointer}
+.tgl input{width:22px;height:22px;margin:0;accent-color:var(--g)}
+.tplc .two{margin-top:-2px}
+/* مبدّل القسم: سطر واحد مضغوط */
+.secbar{padding:6px 16px;gap:6px;overflow-x:auto}
+.secbar button{flex:1;min-height:var(--t1);white-space:nowrap;font-size:14px;border-radius:999px;padding:0 10px}
+input#sq,input#srq{margin-bottom:10px}
+.sheet h4{margin:14px 2px 6px}
+.sact .s.on{background:#e3f4ea;border-color:#b9e2c9;color:var(--ink)}
+/* روابط الاتصال والواتساب: أزرار لمس 44 بدل نص صغير */
+a.s{display:inline-flex!important;align-items:center;gap:4px;min-height:var(--t1);padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;text-decoration:none}
+a.s.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.cnt>a[href^="tel:"],.cnt>a[href*="wa.me"]{display:inline-flex;align-items:center;min-height:var(--t1);padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;text-decoration:none}
+.acts{gap:8px}
+.ah-w{flex-basis:100%;min-height:var(--t1);border:0;border-radius:10px;background:#f6c453;color:#3d2c00;font:inherit;font-weight:700;cursor:pointer}
+.ah:has(.ah-w){background:#7a4b12}
+/* الهيدر العام */
+header .hd-a{display:flex;gap:6px;align-items:center}
+header .hb{position:relative;min-width:var(--t1);min-height:var(--t1);border:0;border-radius:12px;background:#ffffff1a;color:#fff;font-size:19px;cursor:pointer;display:grid;place-items:center;padding:0}
+header .hn-n{position:absolute;top:2px;left:2px;background:var(--red);color:#fff;border-radius:10px;padding:0 5px;font-size:11px;line-height:16px}
+header .hdot{position:absolute;bottom:6px;left:6px;width:9px;height:9px;border-radius:50%;border:2px solid var(--ink)}
+#t .undo{margin-inline-start:10px;min-height:36px;border:0;border-radius:8px;background:var(--gold);color:var(--ink);font:inherit;font-weight:700;padding:0 12px;cursor:pointer}
+#gf{margin-bottom:6px}
+.tb.g2 button:last-child:nth-child(odd){grid-column:span 2}

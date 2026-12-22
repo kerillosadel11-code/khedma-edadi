@@ -90,9 +90,22 @@ const attAcid=()=>{const L=aCl();return L.some(c=>c.id===S.ac)?S.ac:(S.classes[0
 const attAll=()=>S.ac==='all'&&aCl().length>1;
 const attCid=()=>attAll()?'all':attAcid();
 const attServees=cid=>cid==='all'?aSv().filter(x=>x.active&&x.class_id).sort((a,b)=>String(cname(a.class_id)).localeCompare(String(cname(b.class_id)),'ar')||String(a.full_name||'').localeCompare(String(b.full_name||''),'ar')):aSv().filter(x=>x.class_id===cid&&x.active);
-const attSel=cid=>`<select data-a="attClass">${aCl().length>1?`<option value="all"${cid==='all'?' selected':''}>كل الفصول</option>`:''}${opts(aCl(),cLabel,cid==='all'?null:cid)}</select>`;
 const clsTag=(x,cid)=>cid==='all'?`<small>${esc(cname(x.class_id))}</small>`:'';
 const opts=(a,l,sel)=>a.map(x=>`<option value="${x.id}"${x.id===sel?' selected':''}>${esc(l(x))}</option>`).join('');
+/* ===== نظام التصميم الموحد: مكوّنات مشتركة (النص اللي بيتبعت ليها لازم يكون متعمل له escape) ===== */
+const uiHead=(t,o={})=>`<div class="ah"><div class="ah-t"><b>${t}</b>${o.n!==undefined&&o.n!==null?`<span class="ah-n">${o.n}${o.nl?`<small>${o.nl}</small>`:''}</span>`:''}${o.act||''}</div>${o.sub?`<div class="ah-s">${o.sub}</div>`:''}${o.prog!==undefined&&o.prog!==null?`<div class="ah-p" role="progressbar" aria-valuenow="${o.prog}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(0,Math.min(100,o.prog))}%"></i></div>`:''}</div><!--/ah-->`;
+const uiTabs=(items,cur,a,cls='')=>`<div class="tb${cls?' '+cls:''}" role="tablist">${items.map(([k,n])=>`<button role="tab" data-a="${a}" data-id="${k}" class="${k===cur?'on':''}" aria-selected="${k===cur}">${n}</button>`).join('')}</div>`;
+const uiChips=(items,cur,a)=>`<div class="chs" role="group">${items.map(([k,n,c])=>`<button class="chp${k===cur?' on':''}" data-a="${a}" data-id="${esc(k)}" aria-pressed="${k===cur}">${esc(n)}${c!==undefined&&c!==null?`<i>${c}</i>`:''}</button>`).join('')}</div>`;
+const uiSet=(k,items,cur)=>uiChips(items.map(([v,n,c])=>[k+'|'+v,n,c]),k+'|'+(cur??''),'chip');
+const uiFab=(a,label,id='')=>`<button class="fab" data-a="${a}"${id?` data-id="${id}"`:''} aria-label="${label}" title="${label}">＋</button>`;
+/* الشيت السفلي: S.bs={k,id} وكل نوع ليه دالة بترجّع {t:العنوان,h:المحتوى} أو null */
+const BS={};
+const bsOpen=(k,id)=>{S.bs={k,id:id||''};paint();if(k==='find')setTimeout(()=>{const g=document.getElementById('gf');if(g)g.focus()},30)};
+function bsHtml(){
+  if(!S.bs)return '';const f=BS[S.bs.k],o=f&&f(S.bs.id);
+  if(!o){S.bs=null;return ''}
+  return `<div class="sheet-bg" data-a="bsX"></div><div class="sheet bs" role="dialog" aria-modal="true" aria-label="${esc(o.t)}"><div class="sheet-h"><b>${esc(o.t)}</b><button data-a="bsX" aria-label="إغلاق">✕</button></div>${o.h}</div>`;
+}
 
 function login(){
   app.innerHTML=`<main class="card login"><img src="logo.png" alt="كاتدرائية الشهيد العظيم مار مينا" style="width:100%;height:auto;display:block;margin-bottom:12px"><h1>خدمة إعدادي</h1><p>سجّل دخولك للمتابعة</p>
@@ -176,31 +189,60 @@ function servCmpCard(){
 function vParent(){
   const me=!!S.p.self_servee_id;
   if(!S.servees.length)return `<main>${S.pbell?vNotif():''}<div class="card"><h2>أهلاً ${esc(fname(S.p.full_name))}</h2><div class="empty">${me?'حسابك لسه مش مربوط بملفك. كلّم أبونا.':'لسه مفيش ابن مربوط بحسابك. كلّم أبونا يربطه.'}</div></div></main>`;
-  return `<main>${S.pbell?vNotif():''}<h2 style="margin:0 0 10px">أهلاً ${esc(fname(S.p.full_name))}</h2>`+S.servees.map(x=>{
+  return `<main>${uiHead('أهلاً '+esc(fname(S.p.full_name)))}${S.pbell?vNotif():''}<h2 style="margin:0 0 10px">${me?'حضوري':'حضور '+(S.servees.length>1?'ولادك':'ابنك')}</h2>`+S.servees.map(x=>{
     const H=S.hist.filter(h=>h.servee_id===x.id),P=H.filter(h=>h.status==='present').length,B=H.filter(h=>h.status==='absent').length,E=H.filter(h=>h.status==='excused').length,pc=P+B?Math.round(P*100/(P+B)):0;
     return `<div class="card"><div class="who">${av(x,64)}<div><b style="font-size:18px">${esc(me?cname(x.class_id):x.full_name)}</b>${me?'':`<small>${esc(cname(x.class_id))}</small>`}</div></div>
     <div class="cnt" style="margin-top:12px"><span>حاضر ${P}</span><span>غايب ${B}</span>${E?`<span>معتذر ${E}</span>`:''}${P+B?`<span>نسبة الحضور ${pc}%</span>`:''}${(S.pts||{})[x.id]>0?`<span>النقاط ${S.pts[x.id]}</span>`:''}</div>
-    <h2 style="margin-top:8px">آخر الأسابيع</h2>${H.slice(0,12).map(h=>`<div class="row"><div>${fdate(h.att_date)}</div><span style="font-weight:700;color:${h.status==='present'?'#1b7a43':h.status==='excused'?'var(--mut)':'var(--red)'}">${h.status==='present'?'حاضر':h.status==='excused'?'معتذر':'غايب'}</span></div>`).join('')||'<div class="empty">لسه مفيش حضور متسجّل.</div>'}${parentMassBlock(x)}</div>`}).join('')+(me?servCmpCard():'')+`</main>`;
+    ${P+B?`<div class="ah-p" style="background:#e6ebe8;margin:4px 0 10px"><i style="width:${pc}%;background:${pc>=75?'#1b7a43':pc>=50?'var(--gold)':'var(--red)'}"></i></div>`:''}
+    <h2 style="margin-top:8px">آخر الأسابيع</h2>${H.length?`<div class="pfl">${H.slice(0,12).map(h=>`<span class="chip ${h.status==='present'?'ok':h.status==='excused'?'':'no'}" title="${fdate(h.att_date)}">${h.status==='present'?'✓':h.status==='excused'?'–':'✗'} ${new Date(h.att_date+'T00:00:00').toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'})}</span>`).join('')}</div><p class="empty" style="padding:4px 0 0;font-size:12.5px">✓ حاضر · ✗ غايب · – معتذر</p>`:'<div class="empty">لسه مفيش حضور متسجّل.</div>'}${parentMassBlock(x)}</div>`}).join('')+(me?servCmpCard():'')+`</main>`;
 }
 const unread=()=>(S.nt||[]).filter(n=>!n.is_read).length;
-const head=()=>`<header class="${S.p.role==='parent'?'hp':''}"><b>خدمة إعدادي</b><span><a href="#" data-a="bell" style="color:#fff;text-decoration:none" aria-label="الإشعارات">🔔${unread()?` <b style="background:var(--red);border-radius:10px;padding:0 6px;font-size:12px">${unread()}</b>`:''}</a> · <a href="#" data-a="diag" aria-label="فحص الإشعارات" style="color:#fff;text-decoration:none">🩺<i id="pdot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;background:${S.pushSt==='on'?'#3ecf8e':S.pushSt?'#ff6b5e':'#999'}"></i></a> <span class="hn"> · ${esc(S.p.full_name)}</span><span class="hr"> · ${esc(roleLabel(S.p))}</span> · <a href="#" data-a="out" style="color:#fff">خروج</a></span></header>${secBar()}`;
+/* الهيدر العام: بحث · الجرس · حسابي (فيه فحص الإشعارات والخروج) */
+const head=()=>`<header class="${S.p.role==='parent'?'hp':''}"><b>خدمة إعدادي</b><span class="hd-a">${S.p.role!=='parent'?'<button class="hb" data-a="bs" data-id="find" aria-label="بحث عن مخدوم أو خادم" title="بحث">🔎</button>':''}<button class="hb" data-a="bell" aria-label="الإشعارات${unread()?' ('+unread()+' جديد)':''}" title="الإشعارات">🔔${unread()?`<b class="hn-n">${unread()}</b>`:''}</button><button class="hb" data-a="bs" data-id="acct" aria-label="حسابي" title="${esc(S.p.full_name||'')}">👤<i id="pdot" class="hdot" style="background:${S.pushSt==='on'?'#3ecf8e':S.pushSt?'#ff6b5e':'#999'}"></i></button></span></header>${secBar()}`;
+BS.acct=()=>({t:S.p.full_name||'حسابي',h:`<div class="lst"><div class="r2">${av(S.p)}<div class="m"><span class="t">${esc(S.p.full_name||'')}</span><span class="u">${esc(roleLabel(S.p))}</span></div></div></div>
+  <div class="sact"><button data-a="bell">🔔 الإشعارات${unread()?' ('+unread()+' جديد)':''}</button><button data-a="diag">🩺 فحص الإشعارات على الجهاز ده <small style="margin-inline-start:auto;color:${S.pushSt==='on'?'#1b7a43':'var(--red)'}">${S.pushSt==='on'?'شغّالة':S.pushSt?'مش شغّالة':''}</small></button></div>
+  <div class="sdel"><button data-a="out">⎋ تسجيل الخروج من الجهاز ده</button></div>`});
+/* بحث عام: أي مخدوم أو خادم من أي شاشة */
+BS.find=()=>({t:'بحث',h:`<input id="gf" type="search" data-a="gfind" placeholder="🔎 اكتب اسم أو تليفون..." autocomplete="off" aria-label="بحث"><div id="gfres"><p class="empty">اكتب حرفين على الأقل.</p></div>`});
+function gFind(q){
+  const k=nz(q),ph=String(q||'').trim();if(k.length<2)return '<p class="empty">اكتب حرفين على الأقل.</p>';
+  const hit=(n,p)=>nz(n).includes(k)||(ph.length>=4&&String(p||'').includes(ph));
+  const sv=S.servees.filter(x=>hit(x.full_name,x.phone)).slice(0,15);
+  const st=canManage()?S.profiles.filter(p=>p.role!=='admin'&&hit(p.full_name,p.phone)).slice(0,10):[];
+  return (sv.length?`<div class="gh">المخدومين <small>${sv.length}</small></div><div class="lst">${sv.map(x=>`<div class="r2 tap ${x.active?'':'off'}" data-a="pf" data-id="${x.id}" role="button" tabindex="0">${av(x)}<div class="m"><span class="t">${esc(x.full_name)}</span><span class="u">${esc(cname(x.class_id))}${x.active?'':' · مؤرشف'}</span></div><span class="go">‹</span></div>`).join('')}</div>`:'')
+   +(st.length?`<div class="gh">الحسابات <small>${st.length}</small></div><div class="lst">${st.map(p=>`<div class="r2 tap" data-a="gfStaff" data-id="${p.id}" role="button" tabindex="0">${av(p)}<div class="m"><span class="t">${esc(p.full_name||'بدون اسم')}</span><span class="u">${esc(roleLabel(p))}</span></div><span class="go">‹</span></div>`).join('')}</div>`:'')
+   ||'<p class="empty">مفيش نتيجة.</p>';
+}
+app.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='gf'){const r=document.getElementById('gfres');if(r)r.innerHTML=gFind(t.value)}});
+/* toast فيه «تراجع» */
+function toastUndo(m,fn){const t=document.getElementById('t');t.textContent=m+' ';const b=document.createElement('button');b.className='undo';b.textContent='↩️ تراجع';b.addEventListener('click',async()=>{t.style.display='none';clearTimeout(toast.h);try{await fn()}catch(_){toast('معرفتش أتراجع')}});t.appendChild(b);t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',7000)}
 async function load(){
-  if(canManage())await loadAdmin();
+  if(canManage()){await loadAdmin();if(isAdmin())await loadSettings()}
   else{
     const r=await Promise.all([sb.from('classes').select('*').order('created_at'),loadServees(),sb.from('class_servants').select('*')]);
     r.forEach(ok);[S.classes,S.servees,S.cs]=r.map(x=>x.data||[]);S.profiles=[];S.pl=[];
     /* الخادم بيشوف كل الفصول والمخدومين للحضور؛ باقي الشاشات («فصلي»...) على فصوله بس */
     S.allCl=S.classes;S.allSv=S.servees;
     const mine=new Set((S.cs||[]).filter(x=>x.servant_id===S.p.id).map(x=>x.class_id));
-    /* حضور القسم: الخادم بياخد حضور كل فصول ومخدومين قسمه (بنين أو بنات) مش فصوله بس */
-    const mySecs=new Set([S.p.section,...S.allCl.filter(c=>mine.has(c.id)).map(c=>c.section)].filter(Boolean));
-    if(mySecs.size){S.allCl=S.allCl.filter(c=>mySecs.has(c.section)||mine.has(c.id));const clIds=new Set(S.allCl.map(c=>c.id));S.allSv=S.allSv.filter(x=>clIds.has(x.class_id))}
+    /* الفصول اللي الخادم يقدر يسجّل فيها حضور: حسب «صلاحية تسجيل الحضور» في الإعدادات
+       class = فصوله بس · section = كل فصول قسمه (الافتراضي) · all = أي فصل في الخدمة. السيرفر بيطبّق نفس القاعدة (ملف 50) */
+    await loadSettings();
+    const sc=S.attScope,mySecs=new Set([S.p.section,...S.allCl.filter(c=>mine.has(c.id)).map(c=>c.section)].filter(Boolean));
+    if(sc==='class')S.allCl=S.allCl.filter(c=>mine.has(c.id));
+    else if(sc!=='all'&&mySecs.size)S.allCl=S.allCl.filter(c=>mySecs.has(c.section)||mine.has(c.id));
+    {const clIds=new Set(S.allCl.map(c=>c.id));S.allSv=S.allSv.filter(x=>clIds.has(x.class_id))}
     S.classes=S.allCl.filter(c=>mine.has(c.id));S.servees=S.allSv.filter(x=>mine.has(x.class_id));
   }
   S.inv=[];if(canManage()){const ri=await sb.from('invites').select('*').order('created_at',{ascending:false});S.inv=ri.error?[]:(ri.data||[]).filter(i=>!secOn()||!i.section||i.section===S.sec)}
   S.ah=null;S.fu=null;S.ahDays=0;S.mahDays=0;S.mah=[];S._cms=null;S.phFail=new Set();
   await Promise.all([loadAtt(),loadPhotos(),loadExtra()]);
   if(!canManage())await loadMates();
+}
+/* إعدادات عامة (جدول app_settings من ملف 50). لو الملف ما اتشغّلش بنكمّل بالافتراضي */
+async function loadSettings(){
+  const r=await sb.from('app_settings').select('key,value');
+  S.setErr=r.error?r.error.message:'';const m=Object.fromEntries((r.data||[]).map(x=>[x.key,x.value]));
+  S.attScope=['class','section','all'].includes(m.att_scope)?m.att_scope:'section';
 }
 async function loadExtra(){
   const d0=ago(90);
@@ -241,7 +283,7 @@ function applySec(){
 const fSv=rows=>{if(!secOn())return rows;const ids=new Set(S.servees.map(x=>x.id));return rows.filter(r=>ids.has(r.servee_id))};
 function secBar(){
   if(!isAdmin())return'';
-  return `<div class="secbar">${[['','الكل (بنين وبنات)'],['boys','خدمة بنين'],['girls','خدمة بنات']].map(([k,n])=>`<button class="s${S.sec===k?' on':''}" data-a="sec" data-id="${k}">${n}</button>`).join('')}</div>`;
+  return `<div class="secbar" role="group" aria-label="القسم">${[['','👥 الكل'],['boys','👦 بنين'],['girls','👧 بنات']].map(([k,n])=>`<button class="s${S.sec===k?' on':''}" data-a="sec" data-id="${k}" aria-pressed="${S.sec===k}">${n}</button>`).join('')}</div>`;
 }
 
 const cname=id=>{const c=aCl().find(c=>c.id===id);return c?cLabel(c):'بدون فصل'};
@@ -250,6 +292,7 @@ const sname=id=>(S.servees.find(c=>c.id===id)||{}).full_name||'؟';
 
 const NAVIC={home:'🏠',mycls:'🧑‍🏫',mysv:'🧒',mypr:'👪',classes:'🏫',servees:'🧒',srv:'🤝',people:'👥',add:'➕',inv:'💬',att:'✅',sat:'🙋',prep:'📖',follow:'📞',spec:'💛',secatt:'🧑‍💼',comp:'🏆',ann:'📢',msg:'✉️',pst:'📡',set:'⚙️',rep:'📊',ana:'📈',audit:'🛡️',notif:'🔔',duty:'🗓️',bday:'🎂'};
 function render(){
+  S._dirty=false;
   const adm=canManage();
   if(S.cards)return app.innerHTML=head()+vCards();
   if(S.pf)return app.innerHTML=head()+vProfile();
@@ -259,14 +302,19 @@ function render(){
     if(hd&&(S.ah===null||(S.ahDays||0)<hd)&&!S._hp)ensureHist(hd).then(()=>render());
     if(MASS_TABS.has(S.tab)&&(S.mahDays||0)<90&&!S._mp)ensureMass().then(()=>render())}
   const T=adm?[['home','الرئيسية'],['classes','الفصول'],['servees','المخدومين'],['srv','الخدام'],['people','المستخدمين'+(S.profiles.some(p=>p.pending&&!p.active)?' ('+S.profiles.filter(p=>p.pending&&!p.active).length+')':'')],['add','مستخدم جديد'],['inv','دعوات واتساب'],['att','حضور المخدومين'],['sat','حضور الخدام'],['secatt','حضور الأمناء'],['duty','توزيعة الأسبوع'+dutyBadge()],['prep','تحضير الدرس'],['follow','الافتقاد'],['spec','الحالات الخاصة'],['bday','أعياد الميلاد'+bdBadge()],['comp','المسابقات'],['ann','الإعلانات'],['msg','الرسائل'],['pst','حالة الإشعارات'],['ana','التحليلات'],['rep','التقارير']].concat(isAdmin()?[['audit','السجل'],['set','الإعدادات']]:[]):[['mycls','فصلي'],['duty','توزيعتي'+dutyBadge()],['mysv','المخدومين'],['mypr','أولياء الأمور'],['att','حضور المخدومين'],['prep','تحضير الدرس'],['follow','الافتقاد'],['spec','الحالات الخاصة'],['bday','أعياد الميلاد'+bdBadge()],['comp','المسابقات'],['msg','الرسائل'],['sat','حضوري']];
-  const nm=Object.fromEntries(T),has=k=>k in nm;
-  const PRI=(adm?['home','classes','att','ana']:['mycls','duty','att','msg']).filter(has);
+  const nm=Object.fromEntries(T),has=k=>k in nm;S._T=new Set(T.map(x=>x[0]));
+  /* الشريط السفلي: أكتر حاجات بتتعمل كل أسبوع (الحضور والافتقاد والمخدومين). الفصول والتحليلات في «المزيد» */
+  const PRI=(adm?['home','att','follow','servees']:['mycls','att','follow','duty']).filter(has);
   let GR=(adm?[['الأساسي',['home','classes','servees','srv']],['الحضور والمتابعة',['att','sat','secatt','follow','spec','bday','prep','duty','ana','rep']],['التواصل والنشاط',['msg','ann','comp','pst']],['الإدارة',['people','add','inv','audit','set']]]:[['خدمتي',['mycls','mysv','mypr','duty']],['الحضور والمتابعة',['att','sat','prep','follow','spec','bday']],['التواصل والنشاط',['msg','comp']]]).map(([t,ks])=>[t,ks.filter(has)]);
   const seen=new Set(GR.flatMap(g=>g[1])),rest=T.map(x=>x[0]).filter(k=>!seen.has(k));if(rest.length)GR.push(['أخرى',rest]);GR=GR.filter(g=>g[1].length);
   const hid=T.map(x=>x[0]).filter(k=>!PRI.includes(k)),moreDot=hid.some(k=>/[(⚠]/.test(nm[k]));
   const nb=k=>`<button data-a="tab" data-id="${k}" class="${S.tab===k?'on':''}"><i aria-hidden="true">${NAVIC[k]||'•'}</i><span>${nm[k]}</span></button>`;
-  const sheet=S.more?`<div class="sheet-bg" data-a="moreX"></div><div class="sheet" role="dialog" aria-label="كل الصفحات"><div class="sheet-h"><b>كل الصفحات</b><button data-a="moreX" aria-label="إغلاق">✕</button></div>${GR.map(([t,ks])=>`<h4>${t}</h4><div class="sg">${ks.map(nb).join('')}</div>`).join('')}</div>`:'';
-  app.innerHTML=head()+`<main>${parCredCard()}${{mycls:vMyClass,mysv:vMyServees,mypr:vMyParents,classes:vClasses,servees:vServees,srv:vSrv,people:vPeople,add:vAdd,inv:vInv,att:vAtt,sat:vSat,duty:vDuty,prep:vPrep,home:vHome,ana:vAna,audit:vAudit,follow:vFollow,spec:vSpec,secatt:vSecAtt,rep:vRep,notif:vNotif,comp:vComp,ann:vAnn,msg:vMsg,pst:vPst,set:vSet,bday:vBday}[S.tab]()}</main><nav class="bn">${PRI.map(nb).join('')}<button data-a="more" class="${S.more||hid.includes(S.tab)?'on':''}"><i aria-hidden="true">☰</i><span>المزيد${moreDot?' <b class="dotb"></b>':''}</span></button></nav>${sheet}`;
+  const sheet=S.more?`<div class="sheet-bg" data-a="moreX"></div><div class="sheet" data-more role="dialog" aria-modal="true" aria-label="كل الصفحات"><div class="sheet-h"><b>كل الصفحات</b><button data-a="moreX" aria-label="إغلاق">✕</button></div>${GR.map(([t,ks])=>`<h4>${t}</h4><div class="sg">${ks.map(nb).join('')}</div>`).join('')}</div>`:'';
+  const VW={mycls:vMyClass,mysv:vMyServees,mypr:vMyParents,classes:vClasses,servees:vServees,srv:vSrv,people:vPeople,add:vAdd,inv:vInv,att:vAtt,sat:vSat,duty:vDuty,prep:vPrep,home:vHome,ana:vAna,audit:vAudit,follow:vFollow,spec:vSpec,secatt:vSecAtt,rep:vRep,notif:vNotif,comp:vComp,ann:vAnn,msg:vMsg,pst:vPst,set:vSet,bday:vBday};
+  /* كل شاشة ليها هيدر ثابت: لو الشاشة ما عملتش هيدرها، بيتعمل لها واحد باسم التبويب */
+  const tt=k=>String(nm[k]||'').replace(/\s*[(⚠].*$/,'').trim(),dn=S.tab==='duty'?(dutyBadge().match(/\d+/)||[''])[0]:'';
+  const vw=String(VW[S.tab]()),body=vw.startsWith('<div class="ah"')?vw.replace('<!--/ah-->',()=>parCredCard()):uiHead(esc(tt(S.tab)),dn?{n:dn,nl:canManage()?'اعتذارات':'مهام مفتوحة'}:{})+parCredCard()+vw;
+  app.innerHTML=head()+`<main>${body}</main><nav class="bn">${PRI.map(nb).join('')}<button data-a="more" class="${S.more||hid.includes(S.tab)?'on':''}"><i aria-hidden="true">☰</i><span>المزيد${moreDot?' <b class="dotb"></b>':''}</span></button></nav>${sheet}${S.more?'':bsHtml()}`;
 }
 /* ===== تبويب أعياد الميلاد: مين عيد ميلاده قريب + تهنئة واتساب جاهزة (للمخدوم أو لولي أمره) ===== */
 const BD_P=[['today','النهارده',0],['week','الأسبوع',7],['month','الشهر',30],['year','السنة',366]];
@@ -285,24 +333,30 @@ function vBday(){
     const wp=par?`<a class="s" target="_blank" rel="noopener" style="${LK}" href="${waUrl(par,MSGP.bd(x))}">💬 واتساب للأهل</a>`:'';
     return `<div class="row"><div class="who">${av(x,40)}<div>${esc(x.full_name)}<small>${esc(cname(x.class_id))} · ${dt(o)} · هيكمّل ${age(o)} سنة · <b>${when(o)}</b></small></div></div><div class="acts">${wk}${wp}${!kid&&!par?'<span class="empty" style="margin:0">مفيش رقم</span>':''}</div></div>`};
   const chips=`<div class="seg">${BD_P.map(([k,n])=>`<button data-a="bdp" data-id="${k}" class="${per===k?'on':''}">${n}</button>`).join('')}</div>`;
-  const sel=classes.length>1?`<select data-a="bdc" aria-label="الفصل" style="margin-top:8px"><option value="">كل الفصول</option>${classes.map(c=>`<option value="${c.id}"${cid===c.id?' selected':''}>${esc(cLabel(c))}</option>`).join('')}</select>`:'';
+  const sel=classes.length>1?uiSet('bdc',[['','كل الفصول']].concat(classes.map(c=>[c.id,cLabel(c)])),cid||''):'';
   return `<div class="card"><h2>🎂 أعياد الميلاد (${L.length})</h2>${chips}${sel}</div>
   <div class="card">${L.map(row).join('')||'<div class="empty">مفيش أعياد ميلاد في الفترة دي.</div>'}</div>
   ${noBd?`<div class="card"><div class="empty">${noBd} مخدوم ملوش تاريخ ميلاد متسجّل، فمش بيظهروا هنا.</div></div>`:''}`;
 }
-const clsRow=c=>`<div class="row"><div>${esc(c.name)}${badge(c.section)}<small>${esc(c.stage||'')} ${S.servees.filter(s=>s.class_id===c.id&&s.active).length} مخدوم${(()=>{const u=S.servees.filter(s=>s.class_id===c.id&&s.active&&!s.servant_id).length;return u?' (منهم '+u+' من غير خادم معيّن)':''})()} · ${S.cs.filter(x=>x.class_id===c.id).length} خادم${clsStat(c)}</small></div><div class="acts"><button class="s${S.cso===c.id?' on':''}" data-a="classOpen" data-id="${c.id}">${S.cso===c.id?'إخفاء':'الخدام والمخدومين'}</button><button class="s" data-a="editClass" data-id="${c.id}">تعديل</button><button class="s" data-a="promoteClass" data-id="${c.id}">ترقية</button><button class="s d" data-a="delClass" data-id="${c.id}">حذف</button></div></div>${S.cso===c.id?classDetail(c):''}`;
+const clsRow=c=>{const n=S.servees.filter(s=>s.class_id===c.id&&s.active).length,u=S.servees.filter(s=>s.class_id===c.id&&s.active&&!s.servant_id).length,o=S.cso===c.id;
+  return `<div class="r2"><div class="m tap" data-a="classOpen" data-id="${c.id}" role="button" tabindex="0" aria-expanded="${o}"><span class="t">${esc(c.name)}${badge(c.section)}</span><span class="u">${c.stage?esc(c.stage)+' · ':''}${n} مخدوم${u?' (منهم '+u+' من غير خادم معيّن)':''} · ${S.cs.filter(x=>x.class_id===c.id).length} خادم${clsStat(c)}</span></div><span class="go" aria-hidden="true">${o?'▴':'▾'}</span><button class="ib" data-a="editClass" data-id="${c.id}" aria-label="تعديل ${esc(c.name)}" title="تعديل">⚙️</button></div>${o?`<div class="cdet">${classDetail(c)}</div>`:''}`};
 const clsStat=c=>{const n=S.cs.filter(x=>x.class_id===c.id).length,ms=S.ah===null?null:(S._cms||(S._cms=meetStats(56))),p=ms?clsLast(ms,c.id):null;
   return (p===null?'':' · آخر حضور '+p+'%')+(n===0?' <span class="tag r">مفيش خدام</span>':n===1?' <span class="tag">خادم واحد بس</span>':'')+(p!==null&&p<55?' <span class="tag r">حضور منخفض</span>':'')};
 function clsGrouped(){
   S._cms=null;const by={};S.classes.slice().sort(clsSort).forEach(c=>(by[gradeKey(c)]=by[gradeKey(c)]||[]).push(c));
   return ['1','2','3','0'].filter(g=>by[g]).map(g=>{const cl=by[g],sv=cl.reduce((n,c)=>n+S.servees.filter(x=>x.class_id===c.id&&x.active).length,0),sr=new Set(S.cs.filter(x=>cl.some(c=>c.id===x.class_id)).map(x=>x.servant_id)).size;
-    return `<div class="card"><h2>${GR_NAME[g]} <small>${cl.length} فصول · ${sv} مخدوم · ${sr} خادم</small></h2>${cl.map(clsRow).join('')}</div>`}).join('')||'<div class="card"><div class="empty">لسه مفيش فصول. أضف أول فصل من فوق.</div></div>';
+    return `<div class="gh">${GR_NAME[g]} <small>${cl.length} فصول · ${sv} مخدوم · ${sr} خادم</small></div><div class="lst">${cl.map(clsRow).join('')}</div>`}).join('')||'<div class="card"><div class="empty">لسه مفيش فصول. أضف أول فصل من زرار ＋.</div></div>';
 }
+/* تعديل الفصل في شيت: حفظ · ترقية · والحذف لوحده تحت */
+BS.cls=()=>{
+  const ec=S.classes.find(c=>c.id===S.edc);if(!ec)return null;
+  return{t:'تعديل: '+ec.name,h:`<div class="card"><input id="ecn" value="${esc(ec.name)}" placeholder="اسم الفصل" aria-label="اسم الفصل"><input id="ecs" value="${esc(ec.stage||'')}" placeholder="المرحلة (اختياري)" aria-label="المرحلة">${isAdmin()?`<select id="ecsec" aria-label="القسم"><option value="">اختار القسم</option><option value="boys"${ec.section==='boys'?' selected':''}>بنين</option><option value="girls"${ec.section==='girls'?' selected':''}>بنات</option></select>`:''}<button class="p" data-a="saveClass">حفظ</button></div>
+  ${(()=>{const t=S.classes.filter(x=>x.id!==ec.id&&x.section===ec.section);return t.length?`<div class="card"><h2>⬆️ ترقية المخدومين</h2><small>كل مخدومين «${esc(ec.name)}» هيتنقلوا للفصل اللي تختاره.</small><select id="prto" aria-label="الفصل الجديد"><option value="">اختار الفصل الجديد</option>${opts(t,cLabel)}</select><button class="s" data-a="promoteGo" data-id="${ec.id}" style="width:100%">نقل المخدومين</button></div>`:''})()}
+  <div class="sdel"><button data-a="delClass" data-id="${ec.id}">🗑 حذف الفصل</button><small>الحذف بيتطلب تأكيد، ومش هيتم لو الفصل فيه مخدومين (انقلهم أو أرشفهم الأول).</small></div>`};
+};
+BS.clsAdd=()=>({t:'إضافة فصل',h:`<div class="card"><input id="cn" placeholder="اسم الفصل (مثال: أولى إعدادي)" aria-label="اسم الفصل"><input id="cs" placeholder="المرحلة (اختياري)" aria-label="المرحلة">${isSec()?`<select id="csec" disabled><option>${SEC[S.p.section]}</option></select>`:`<select id="csec" aria-label="القسم"><option value="">اختار القسم</option><option value="boys"${S.sec==='boys'?' selected':''}>بنين</option><option value="girls"${S.sec==='girls'?' selected':''}>بنات</option></select>`}<button class="p" data-a="addClass">إضافة الفصل</button></div>`});
 function vClasses(){
-  const ec=S.classes.find(c=>c.id===S.edc);
-  const edit=ec?`<div class="card" style="border-color:var(--gold)"><h2>تعديل الفصل</h2><input id="ecn" value="${esc(ec.name)}" placeholder="اسم الفصل"><input id="ecs" value="${esc(ec.stage||'')}" placeholder="المرحلة (اختياري)">${isAdmin()?`<select id="ecsec"><option value="">اختار القسم</option><option value="boys"${ec.section==='boys'?' selected':''}>بنين</option><option value="girls"${ec.section==='girls'?' selected':''}>بنات</option></select>`:''}<button class="p" data-a="saveClass">حفظ</button><button class="s" data-a="cancelEdit" style="margin-top:8px">إلغاء</button></div>`:'';
-  return edit+`<div class="card"><h2>إضافة فصل</h2><input id="cn" placeholder="اسم الفصل (مثال: أولى إعدادي)"><input id="cs" placeholder="المرحلة (اختياري)">${isSec()?`<select id="csec" disabled><option>${SEC[S.p.section]}</option></select>`:`<select id="csec"><option value="">اختار القسم</option><option value="boys"${S.sec==='boys'?' selected':''}>بنين</option><option value="girls"${S.sec==='girls'?' selected':''}>بنات</option></select>`}<button class="p" data-a="addClass">إضافة الفصل</button></div>
-  ${clsGrouped()}`;
+  return uiHead('الفصول',{n:S.classes.length,nl:'فصل'})+clsGrouped()+uiFab('bs','إضافة فصل','clsAdd');
 }
 /* تفاصيل الفصل: الخدام + المخدومين وجنب كل مخدوم ولي أمره (للأمين وأبونا) */
 const contactLinks=raw=>{const n=normPhone(raw);return n?`<a href="tel:${n}">اتصال</a><a href="https://wa.me/2${n}" target="_blank" rel="noopener">واتساب</a>`:''};
@@ -324,8 +378,16 @@ const svAssigned=s=>s.servant_id?S.profiles.find(p=>p.id===s.servant_id):null;
 const svServants=s=>{const a=svAssigned(s);return a?[a]:classServants(s.class_id)};
 const assignSel=s=>{const cl=classServants(s.class_id),a=svAssigned(s);const L=a&&!cl.some(p=>p.id===a.id)?cl.concat([a]):cl;return `<select data-a="assignSv" data-id="${s.id}" aria-label="الخادم المسئول" style="margin:6px 0 0"><option value="">${cl.length?'— خدام الفصل كلهم (بدون تعيين) —':'مفيش خدام في الفصل'}</option>${L.map(p=>`<option value="${p.id}"${s.servant_id===p.id?' selected':''}>${esc(p.full_name||'؟')}</option>`).join('')}</select>`};
 function svRow(s){
-  return `<div class="row ${s.active?'':'off'}"><div class="who">${av(s)}<div>${esc(s.full_name)}${badge(s.section)}${S.sc&&spOpenSet().has(s.id)?'<span class="bd" style="background:#fbe9c2">💛 حالة خاصة</span>':''}${s.active?'':'<span class="bd" style="background:#f3d6d2">مؤرشف</span>'}<small>${esc(cname(s.class_id))}${s.phone?' · '+esc(s.phone):''}${!s.active&&s.archive_reason?' · '+esc(s.archive_reason):''}</small>${canManage()&&s.class_id?`<small>${svAssigned(s)?'الخادم المسئول':'خدام الفصل'}: ${svServants(s).map(p=>esc(p.full_name||'؟')).join(' · ')||'<span style="color:var(--red)">مفيش خادم مربوط بالفصل</span>'}</small>`:''}${s.active?fuBadge(s.id):''}</div></div><div class="acts"><button class="s on" data-a="pf" data-id="${s.id}">الملف</button><button class="s" data-a="editServee" data-id="${s.id}">تعديل</button><details class="mre"><summary class="s">المزيد ⋯</summary><div class="acts">${canManage()&&s.active?`<button class="s" data-a="parInv" data-id="${s.id}">دعوة ولي أمر</button>`:''}${s.active?fuBtn(s.id,'call')+fuBtn(s.id,'visit')+fuBtn(s.id,'whatsapp'):''}${isAdmin()&&s.active?`<button class="s" data-a="mkServeeAcc" data-id="${s.id}">${S.profiles.some(p=>p.self_servee_id===s.id)?'باسورد جديد للمخدوم':'حساب دخول للمخدوم'}</button>`:''}<button class="s" data-a="photo" data-id="${s.id}">صورة</button><button class="s" data-a="card" data-id="${s.id}">كارت</button>${s.active?`<button class="s" data-a="archServee" data-id="${s.id}">أرشفة</button>`:`<button class="s on" data-a="restServee" data-id="${s.id}">استرجاع</button>`}${canManage()?`<button class="s d" data-a="delServee" data-id="${s.id}">حذف</button>`:''}</div></details></div></div>`;
+  return `<div class="r2 ${s.active?'':'off'}">${av(s)}<div class="m tap" data-a="pf" data-id="${s.id}" role="button" tabindex="0"><span class="t">${esc(s.full_name)}${badge(s.section)}${S.sc&&spOpenSet().has(s.id)?'<span class="bd" style="background:#fbe9c2">💛</span>':''}${s.active?'':'<span class="bd" style="background:#f3d6d2">مؤرشف</span>'}</span><span class="u">${esc(cname(s.class_id))}${!s.active&&s.archive_reason?' · '+esc(s.archive_reason):''}</span>${s.active?fuBadge(s.id):''}</div><button class="ib" data-a="editServee" data-id="${s.id}" aria-label="تعديل ${esc(s.full_name)}" title="تعديل">✏️</button><button class="ib" data-a="bs" data-id="svAct|${s.id}" aria-label="أوامر ${esc(s.full_name)}" title="الأوامر">⋯</button></div>`;
 }
+/* كل أوامر المخدوم في شيت واحد، والحذف لوحده تحت */
+BS.svAct=id=>{
+  const s=S.servees.find(x=>x.id===id);if(!s)return null;const mg=canManage();
+  return{t:s.full_name,h:`<div class="lst"><div class="r2">${av(s)}<div class="m"><span class="t">${esc(cname(s.class_id))}${badge(s.section)}</span><span class="u" style="white-space:normal">${s.phone?'<span dir="ltr">'+esc(s.phone)+'</span>':'مفيش تليفون'}${mg&&s.class_id?` · ${svAssigned(s)?'الخادم المسئول':'خدام الفصل'}: ${svServants(s).map(p=>esc(p.full_name||'؟')).join(' · ')||'<span style="color:var(--red)">مفيش خادم مربوط بالفصل</span>'}`:''}</span></div></div></div>
+  ${s.active?`<h4>افتقاد النهارده</h4><div class="sact" style="grid-template-columns:repeat(3,1fr)">${fuBtn(s.id,'call')+fuBtn(s.id,'visit')+fuBtn(s.id,'whatsapp')}</div><h4>أوامر</h4>`:''}
+  <div class="sact"><button data-a="pf" data-id="${s.id}">📄 الملف</button><button data-a="editServee" data-id="${s.id}">✏️ تعديل البيانات</button>${mg&&s.active?`<button data-a="parInv" data-id="${s.id}">💌 دعوة ولي أمر (لينك واتساب)</button>`:''}${isAdmin()&&s.active?`<button data-a="mkServeeAcc" data-id="${s.id}">🔑 ${S.profiles.some(p=>p.self_servee_id===s.id)?'باسورد جديد للمخدوم':'حساب دخول للمخدوم'}</button>`:''}<button data-a="photo" data-id="${s.id}">📷 ${s.photo_path?'تغيير الصورة':'إضافة صورة'}</button><button data-a="card" data-id="${s.id}">🪪 كارت QR للطباعة</button>${s.active?`<button data-a="archServee" data-id="${s.id}">🗄 أرشفة (بيفضل محفوظ)</button>`:`<button class="on" data-a="restServee" data-id="${s.id}">♻️ استرجاع من الأرشيف</button>`}</div>
+  ${mg?`<div class="sdel"><button data-a="delServee" data-id="${s.id}">🗑 حذف المخدوم نهائي</button><small>بيمسح حضوره ونقاطه، وبيطلب كتابة الاسم للتأكيد. لو عايز تحتفظ بيه استخدم «أرشفة».</small></div>`:''}`};
+};
 /* ===== كشف الأسماء المتشابهة: إملاء مختلف (ى/ي، ذ/ز، ص/س...) أو حرف زيادة/ناقص أو اسم رابع ناقص/زيادة ===== */
 const dupFold=t=>nz(t).replace(/ـ/g,'').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ء/g,'').replace(/ذ/g,'ز').replace(/ظ/g,'ض').replace(/ص/g,'س').replace(/ط/g,'ت').replace(/عبد\s+/g,'عبد').replace(/\s+/g,' ').trim();
 function dupLev1(a,b){
@@ -390,7 +452,7 @@ function svDupCard(){
 }
 function svList(){
   const L=svFiltered();
-  return svDupCard()+`<h2>المخدومين (${L.length})</h2>`+L.map(svRow).join('')+(L.length?'':'<div class="empty">مفيش مخدومين بالشكل ده.</div>');
+  return svDupCard()+`<div class="gh">النتيجة <small>${L.length} مخدوم</small></div><div class="lst">`+L.map(svRow).join('')+(L.length?'':'<div class="empty" style="padding:14px">مفيش مخدومين بالشكل ده.</div>')+'</div>';
 }
 const esvOpts=(cid,sel)=>{const L=classServants(cid);return `<option value="">${!cid?'الخادم المسئول: اختار الفصل الأول':L.length?'الخادم المسئول: كل خدام الفصل':'الخادم المسئول: مفيش خدام في الفصل'}</option>`+L.map(p=>`<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.full_name||'؟')}</option>`).join('')};
 function svEditCard(){
@@ -401,15 +463,19 @@ function impCard(){
   const m=S.imp;if(!m)return'';
   return `<div class="card" style="border-color:var(--gold)"><h2>معاينة الاستيراد · ${esc(cname(m.cid))}</h2><div class="cnt"><span>جديد ${m.ok.length}</span><span>مكرر (هيتخطّى) ${m.dup}</span><span>مرفوض ${(m.rej||[]).length}</span></div>${(m.rej||[]).length?`<div class="card" style="border-color:var(--red)"><h2>مرفوض (${m.rej.length}) · صلّحهم في الملف وارفعه تاني</h2>${m.rej.slice(0,15).map(x=>`<div class="row"><div>صف ${x.row} · ${esc(x.name)}<small>${x.why.map(esc).join('، ')}</small></div></div>`).join('')}${m.rej.length>15?`<div class="empty">و ${m.rej.length-15} كمان...</div>`:''}</div>`:''}${m.ok.slice(0,8).map(r=>`<div class="row"><div>${esc(r.full_name)}<small>${esc(r.phone||'')} ${esc(r.birth_date||'')}</small></div></div>`).join('')}${m.ok.length>8?`<div class="empty">و ${m.ok.length-8} كمان...</div>`:''}<button class="p" data-a="csvGo"${m.ok.length?'':' disabled'}>استيراد ${m.ok.length} مخدوم</button><button class="s" data-a="csvCancel" style="margin-top:8px">إلغاء</button></div>`;
 }
-function vServees(){
-  return credCard()+svEditCard()+impCard()+`<div class="card"><h2>إضافة مخدوم</h2><p class="empty" style="margin:0 0 8px">اللي عليه * بس إجباري: الاسم (ثنائي) والفصل. الباقي اختياري وتقدر تكمّله بعدين من «تعديل».</p><input id="sn" placeholder="الاسم (ثنائي) *">
-  <select id="sc" data-a="scChange"><option value="">الفصل *</option>${opts(S.classes,cLabel)}</select>${canManage()?`<select id="ssv" aria-label="الخادم المسئول">${esvOpts(null,null)}</select>`:''}
+BS.svAdd=()=>({t:'إضافة مخدوم',h:`<div class="card"><p class="empty" style="margin:0 0 8px">اللي عليه * بس إجباري: الاسم (ثنائي) والفصل. الباقي اختياري وتقدر تكمّله بعدين من «تعديل».</p><input id="sn" placeholder="الاسم (ثنائي) *" aria-label="الاسم">
+  <select id="sc" data-a="scChange" aria-label="الفصل"><option value="">الفصل *</option>${opts(S.classes,cLabel,S.f||null)}</select>${canManage()?`<select id="ssv" aria-label="الخادم المسئول">${esvOpts(S.f||null,null)}</select>`:''}
   <div class="two"><input id="sfp" type="tel" placeholder="رقم هاتف الأب (اختياري)" dir="ltr"><input id="smp" type="tel" placeholder="رقم هاتف الأم (اختياري)" dir="ltr"></div>
   <input id="sp" type="tel" placeholder="رقم هاتف المخدوم (اختياري)" dir="ltr"><label class="empty" style="display:block;margin:6px 0 2px">تاريخ الميلاد (اختياري)</label><input id="sb" type="date" aria-label="تاريخ الميلاد">
-  <input id="sa" placeholder="العنوان (اختياري)"><input id="ssch" placeholder="اسم المدرسة (اختياري)"><input id="scf" placeholder="أب الاعتراف (اختياري)"><textarea id="sno" rows="2" placeholder="ملاحظات (اختياري)"></textarea><button class="p" data-a="addServee">إضافة المخدوم</button></div>
-  <div class="card"><h2>استيراد من ملف Excel</h2><button class="s" data-x="tpl" style="margin-bottom:8px">⬇️ تحميل نموذج Excel فاضي</button><select id="icl2"><option value="">اختار الفصل</option>${opts(S.classes,cLabel)}</select><input type="file" accept=".xlsx,.csv,.txt" data-a="csvPick"><p class="empty">حمّل النموذج، املاه في Excel (الاسم، التليفون، تاريخ الميلاد، العنوان، ملاحظات)، واحفظه، وارفعه هنا. بيقبل كمان ملفات CSV.</p></div>
-  <div class="card"><input id="sq" type="search" data-a="search" placeholder="ابحث بالاسم أو التليفون أو الكود" value="${esc(S.q)}"><div class="two"><select data-a="filter"><option value="">كل الفصول</option>${opts(S.classes,cLabel,S.f)}</select><select data-a="stfilter"><option value="act"${S.st==='act'?' selected':''}>الشغّالين</option><option value="inc"${S.st==='inc'?' selected':''}>ناقص بيانات (خادم/تليفون/ميلاد)</option><option value="arch"${S.st==='arch'?' selected':''}>المؤرشفين</option><option value="all"${S.st==='all'?' selected':''}>الكل</option></select></div><button class="s" data-a="cards" style="margin-bottom:8px">طباعة كروت الظاهرين</button>
-  <div id="sl">${svList()}</div></div>`;
+  <input id="sa" placeholder="العنوان (اختياري)"><input id="ssch" placeholder="اسم المدرسة (اختياري)"><input id="scf" placeholder="أب الاعتراف (اختياري)"><textarea id="sno" rows="2" placeholder="ملاحظات (اختياري)"></textarea><button class="p" data-a="addServee">إضافة المخدوم</button></div>`});
+BS.svImp=()=>({t:'استيراد من ملف Excel',h:`<div class="card"><button class="b48" data-x="tpl">⬇️ تحميل نموذج Excel فاضي</button><select id="icl2" aria-label="الفصل"><option value="">اختار الفصل</option>${opts(S.classes,cLabel,S.f||null)}</select><input type="file" accept=".xlsx,.csv,.txt" data-a="csvPick" aria-label="الملف"><p class="empty">حمّل النموذج، املاه في Excel (الاسم، التليفون، تاريخ الميلاد، العنوان، ملاحظات)، واحفظه، وارفعه هنا. بيقبل كمان ملفات CSV. هتشوف معاينة قبل ما حاجة تتحفظ.</p></div>`});
+function vServees(){
+  const act=S.servees.filter(x=>x.active).length;
+  return uiHead('المخدومين',{n:act,nl:'شغّال',act:'<button class="ah-b" data-a="bs" data-id="svImp">⬇️ استيراد</button>'})+credCard()+svEditCard()+impCard()
+  +`<input id="sq" type="search" data-a="search" placeholder="🔎 ابحث بالاسم أو التليفون أو الكود" value="${esc(S.q)}" aria-label="بحث">`
+  +(S.classes.length>1?uiChips([['','كل الفصول']].concat(S.classes.map(c=>[c.id,cLabel(c)])),S.f||'','fuCls'):'')
+  +uiSet('st',[['act','الشغّالين'],['inc','ناقص بيانات'],['arch','المؤرشفين'],['all','الكل']],S.st)
+  +`<button class="s" data-a="cards" style="margin-bottom:4px">🖨️ طباعة كروت الظاهرين</button><div id="sl">${svList()}</div>`+uiFab('bs','إضافة مخدوم','svAdd');
 }
 function srvStats(id){const H=S.sa.filter(x=>x.servant_id===id),P=H.filter(x=>x.status==='present').length;return{n:H.length,P,A:H.filter(x=>x.status==='absent').length,E:H.filter(x=>x.status==='excused').length,pct:P+H.filter(x=>x.status==='absent').length?Math.round(P*100/(P+H.filter(x=>x.status==='absent').length)):null}}
 const srvClasses=id=>S.cs.filter(x=>x.servant_id===id).map(x=>S.classes.find(c=>c.id===x.class_id)).filter(Boolean);
@@ -429,7 +495,7 @@ function srvLoad(){
 }
 function srvRow(p){
   const cl=srvClasses(p.id),open=S.sso===p.id,ph=normPhone(p.contact_phone||p.phone),nResp=srvLoad().get(p.id)||0,nSh=srvLoad().shared.get(p.id)||0;
-  const head=`<div class="row ${p.active?'':'off'}" style="border-top:0"><div class="who">${av(p)}<div>${esc(p.full_name||'بدون اسم')}${p.role==='servant'?`<span class="bd tap${S.sno&&S.sno[p.id]?' o':''}" role="button" tabindex="0" data-a="srvNames" data-id="${p.id}">مسئول عن ${nResp} مخدوم</span>${nSh?`<span class="bd" title="مخدومين الفصل اللي من غير خادم معيّن (مشتركين بين كل خدام الفصل)">+ ${nSh} مشترك مع الفصل</span>`:''}`:''}${p.role==='secretary'?'<span class="bd">أمين خدمة'+(p.section?' '+SEC[p.section]:'')+'</span>':''}${p.pending&&!p.active?'<span class="bd" style="background:#fde9b8">مستني موافقة</span>':!p.active?'<span class="bd" style="background:#f3d6d2">موقوف</span>':''}<small>${cl.length?cl.map(c=>esc(cLabel(c))).join(' · '):'<span style="color:var(--red)">غير مربوط بفصل</span>'}</small></div></div><div class="acts"><button class="s${open?' on':''}" data-a="srvOpen" data-id="${p.id}">${open?'إخفاء':'التفاصيل'}</button></div></div>`;
+  const head=`<div class="r2 ${p.active||(p.pending&&!p.active)?'':'off'}">${av(p)}<div class="m tap" data-a="srvOpen" data-id="${p.id}" role="button" tabindex="0" aria-expanded="${open}"><span class="t">${esc(p.full_name||'بدون اسم')}${p.role==='secretary'?'<span class="bd">أمين'+(p.section?' '+SEC[p.section]:'')+'</span>':''}${p.pending&&!p.active?'<span class="bd" style="background:#fde9b8">مستني موافقة</span>':!p.active?'<span class="bd" style="background:#f3d6d2">موقوف</span>':''}</span><span class="u">${cl.length?cl.map(c=>esc(cLabel(c))).join(' · '):'<span style="color:var(--red)">غير مربوط بفصل</span>'}</span></div>${p.role==='servant'?`<button class="ib${S.sno&&S.sno[p.id]?' on':''}" data-a="srvNames" data-id="${p.id}" aria-label="مسئول عن ${nResp} مخدوم" title="مسئول عن ${nResp} مخدوم${nSh?' + '+nSh+' مشترك مع الفصل':''}" style="font-size:14px;font-weight:700">${nResp}</button>`:''}<button class="ib" data-a="bs" data-id="srvAct|${p.id}" aria-label="أوامر ${esc(p.full_name||'')}" title="الأوامر">⋯</button></div>`;
   const nmRow=x=>`<div>${esc(x.full_name)}<small>${esc(cname(x.class_id))}</small></div>`,nmSort=L=>L.sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''),'ar'));
   const names=p.role==='servant'&&S.sno&&S.sno[p.id]?(()=>{const act=S.servees.filter(x=>x.active&&x.class_id),mine=nmSort(act.filter(x=>x.servant_id===p.id)),sh=nmSort(act.filter(x=>!x.servant_id&&svServants(x).some(q=>q.id===p.id)));return `<div class="names">${mine.map(nmRow).join('')||'<div><small>مفيش مخدومين متعيّنين عليه</small></div>'}${sh.length?`<div style="background:#eef1ee;margin:4px -10px 0;padding:5px 10px"><small>مشترك مع باقي خدام الفصل (${sh.length})</small></div>${sh.map(nmRow).join('')}`:''}</div>`})():'';
   if(!open)return `<div class="srv">${head}${names}</div>`;
@@ -443,7 +509,7 @@ function srvRow(p){
   <h3>الحضور (آخر 90 يوم)</h3>
   <div class="cnt">${st.n?`<span>حاضر ${st.P}</span><span>غايب ${st.A}</span><span>معتذر ${st.E}</span><span>نسبة الحضور ${st.pct}%</span>`:'<span>لسه مفيش حضور متسجّل</span>'}</div>
   <div class="cnt"><span>تحضيرات الدروس: ${np}</span></div>
-  <div class="acts" style="justify-content:flex-start"><button class="s" data-a="sphoto" data-id="${p.id}">صورة</button><button class="s" data-a="srvEdit" data-id="${p.id}">تعديل البيانات</button><button class="s" data-a="resetPw" data-id="${p.id}">باسورد جديد</button><button class="s${p.pending&&!p.active?' on':''}" data-a="togUser" data-id="${p.id}">${p.pending&&!p.active?'موافقة':(p.active?'إيقاف':'تفعيل')}</button>${(isAdmin()&&p.role!=='admin')||(isSec()&&p.role==='servant')?`<button class="s d" data-a="delUser" data-id="${p.id}">حذف</button>`:''}</div></div>`;
+  <button class="s" data-a="bs" data-id="srvAct|${p.id}">⋯ أوامر الحساب (تعديل، صورة، باسورد، إيقاف)</button></div>`;
   return `<div class="srv open">${head}${names}${det}</div>`;
 }
 function srvEditCard(){
@@ -452,8 +518,13 @@ function srvEditCard(){
 }
 function srvList(){
   const L=srvFiltered().sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','ar'));
-  return `<h2>الخدام (${L.length})</h2>`+(L.map(srvRow).join('')||'<div class="empty">مفيش خدام بالشكل ده.'+''+'</div>');
+  return `<div class="gh">النتيجة <small>${L.length} خادم · الرقم = مخدومينه</small></div><div class="lst">`+(L.map(srvRow).join('')||'<div class="empty" style="padding:14px">مفيش خدام بالشكل ده.</div>')+'</div>';
 }
+BS.srvAct=id=>{
+  const p=S.profiles.find(x=>x.id===id);if(!p)return null;const pend=p.pending&&!p.active,canDel=(isAdmin()&&p.role!=='admin')||(isSec()&&p.role==='servant');
+  return{t:p.full_name||'بدون اسم',h:`<div class="sact"><button data-a="srvEdit" data-id="${p.id}">✏️ تعديل البيانات</button><button data-a="sphoto" data-id="${p.id}">📷 ${p.photo_path?'تغيير الصورة':'إضافة صورة'}</button><button data-a="resetPw" data-id="${p.id}">🔑 باسورد مؤقت جديد</button>${p.id!==S.p.id?`<button class="${pend?'on':''}" data-a="togUser" data-id="${p.id}">${pend?'✅ موافقة':(p.active?'⏸ إيقاف الحساب':'▶️ تفعيل الحساب')}</button>`:''}</div>
+  ${canDel&&p.id!==S.p.id?`<div class="sdel"><button data-a="delUser" data-id="${p.id}">🗑 حذف الحساب نهائي</button><small>هيطلب تأكيد وكتابة الاسم. لو عايز تحتفظ بيه استخدم «إيقاف».</small></div>`:''}`};
+};
 /* تقرير آخر دخول: خدام بنين لوحدهم وخدام بنات لوحدهم */
 function seenAgo(t){
   if(!t)return '<span style="color:var(--red)">لسه ما فتحش</span>';
@@ -474,10 +545,11 @@ function seenCard(){
 }
 function vSrv(){
   const all=S.profiles.filter(p=>p.role==='servant'||p.role==='secretary'),free=all.filter(p=>p.active&&!srvClasses(p.id).length).length;
-  return credCard()+srvEditCard()+seenCard()+`<div class="card"><input id="srq" type="search" data-a="srvsearch" placeholder="ابحث باسم الخادم أو تليفونه" value="${esc(S.sq)}">
-  <select data-a="srvfc"><option value="">كل الفصول</option><option value="_none"${S.sfc==='_none'?' selected':''}>غير مربوطين بفصل${free?' ('+free+')':''}</option>${opts(S.classes,cLabel,S.sfc)}</select>
-  <p class="empty">الخدام الجداد بيتعملوا من تبويب "مستخدم جديد" أو "دعوات واتساب"، وبعدين تربطهم بفصل من هنا.</p></div>
-  <div class="card" id="srl">${srvList()}</div>`;
+  return uiHead('الخدام',{n:all.filter(p=>p.active).length,nl:'شغّال',act:(!S._T||S._T.has('add'))?'<button class="ah-b" data-a="tab" data-id="add">＋ خادم</button>':''})+credCard()+srvEditCard()+seenCard()
+  +`<input id="srq" type="search" data-a="srvsearch" placeholder="🔎 ابحث باسم الخادم أو تليفونه" value="${esc(S.sq||'')}" aria-label="بحث">`
+  +uiSet('sfc',[['','كل الفصول'],['_none','غير مربوطين',free||null]].concat(S.classes.map(c=>[c.id,cLabel(c)])),S.sfc||'')
+  +`<div id="srl">${srvList()}</div>`;
+
 }
 const nextBday=d=>{const t=new Date(today()+'T00:00:00'),b=new Date(d+'T00:00:00');let n=new Date(t.getFullYear(),b.getMonth(),b.getDate());if(n<t)n=new Date(t.getFullYear()+1,b.getMonth(),b.getDate());return{days:Math.round((n-t)/864e5),date:n}};
 /* ===== تحليلات: نسب الحضور، الاتجاه، الفصول، الخطر ===== */
@@ -513,7 +585,8 @@ function trendSvg(a,b){
   return `<svg viewBox="0 0 400 130" width="100%" direction="ltr" role="img" aria-label="اتجاه الحضور"><g stroke="#e3e9e4">${[100,70,40].map(v=>`<line x1="${x0}" y1="${y(v)}" x2="396" y2="${y(v)}"/>`).join('')}</g><g font-size="10" fill="#5d6f6a">${[100,70,40].map(v=>`<text x="2" y="${y(v)+3}">${v}%</text>`).join('')}</g>${ln(b,'#d9a441',true)}${ln(a,'#17302b')}</svg><div class="lab">— مخدومين &nbsp;&nbsp; - - خدام</div>`;
 }
 /* خطر الانقطاع */
-function riskList(ms){
+/* كان اسمها riskList ونفس الاسم متعرّف تاني تحت (riskList(H)) فكانت بتتغطّى وتوقّع التحليلات */
+function riskListMs(ms){
   const H=ms.H,out=[];
   for(const x of S.servees){if(!x.active||!x.class_id)continue;
     const st=servStat(x,H),ds=[...(H.datesByC[x.class_id]||[])].sort(),m=H.byS[x.id]||{};
@@ -556,7 +629,7 @@ function vAna(){
   if(S.ah===null)return '<div class="card"><div class="empty">جاري التحميل...</div></div>';
   const ms=meetStats(S.rd||56),last8=ms.dates.slice(-8),cls=S.classes.slice().sort(clsSort);
   const heat=cls.length&&last8.length?`<div class="heat" style="grid-template-columns:90px repeat(${last8.length},1fr)"><div></div>${last8.map((d,i)=>`<div class="lab">${i+1}</div>`).join('')}${cls.map(c=>`<div class="hn">${esc(cLabel(c))}</div>${last8.map(d=>{const v=(ms.pctC[c.id]||{})[d];return `<div class="c" style="background:${pcol(v)}" title="${esc(c.name)} · ${d} · ${v===undefined?'—':v+'%'}"></div>`}).join('')}`).join('')}</div><div class="lab" style="margin-top:6px">أخضر ≥ 75% · أصفر 55–75% · أحمر أقل من 55% · رمادي لا يوجد اجتماع. الأرقام = آخر ${last8.length} اجتماعات (من الأقدم للأحدث).</div>`:'<div class="empty">لسه مفيش حضور كفاية.</div>';
-  const risk=riskList(ms),hi=risk.filter(o=>o.tag==='high').length;
+  const risk=riskListMs(ms),hi=risk.filter(o=>o.tag==='high').length;
   const rr=risk.slice(0,15).map(o=>`<div class="row"><div>${esc(o.x.full_name)}<small>${esc(cname(o.x.class_id))} · ${o.why}</small></div><span class="tag${o.tag==='high'?' r':''}">${o.tag==='high'?'خطر عالي':'متابعة'}</span></div>`).join('');
   const top=S.servees.filter(x=>x.active&&x.class_id).map(x=>({x,st:servStat(x,ms.H)})).filter(o=>o.st.sessions>=4).sort((a,b)=>b.st.pct-a.st.pct||b.st.sessions-a.st.sessions).slice(0,5);
   const topH=top.map(o=>`<div class="row"><div style="flex:1">${esc(o.x.full_name)} · ${esc(cname(o.x.class_id))}${pbar(o.st.pct)}</div><div class="pct">${o.st.pct}%</div></div>`).join('')||'<div class="empty">محتاج 4 اجتماعات على الأقل.</div>';
@@ -571,7 +644,7 @@ function vAna(){
   const d14=ago(14),prepC=new Set((S.lp||[]).filter(x=>x.prep_date>=d14&&x.status==='ready').map(x=>x.class_id)).size;
   const du=dutyRows().filter(x=>x.meet_date>=ago(28)&&x.meet_date<=today()),dd=du.filter(x=>x.status==='done').length;
   const sv=srvSeries();
-  return `<div class="card"><h2>تحليلات الخدمة</h2><div class="two"><select data-a="rd">${[[28,'آخر 4 أسابيع'],[56,'آخر 8 أسابيع'],[90,'آخر 3 شهور']].map(([n,t])=>`<option value="${n}"${(S.rd||56)===n?' selected':''}>${t}</option>`).join('')}</select><button class="s" data-a="exp" data-id="servees">تصدير Excel (CSV)</button></div></div>
+  return `<div class="card"><h2>تحليلات الخدمة</h2>${uiSet('rd',[[28,'آخر 4 أسابيع'],[56,'آخر 8 أسابيع'],[90,'آخر 3 شهور']],S.rd||56)}<button class="s" data-a="exp" data-id="servees">تصدير Excel (CSV)</button></div>
   <div class="card"><h2>اتجاه الحضور</h2>${trendSvg(ms.series.slice(-8),sv.series.slice(-8))}</div>
   <div class="card"><h2>خريطة الحضور <small>كل فصل × كل اجتماع</small></h2>${heat}</div>
   <div class="card"><h2>مين بينقطع؟ <small>${risk.length} مخدوم${hi?' · '+hi+' خطر عالي':''}</small></h2>${rr||'<div class="empty">مفيش حد معرّض للانقطاع. ✓</div>'}${risk.length>15?`<p class="ph">عرضنا أول 15 من ${risk.length}. القايمة الكاملة في تبويب الافتقاد.</p>`:''}</div>
@@ -581,28 +654,30 @@ function vAna(){
 }
 
 function vHome(){return vHome0()+(isAdmin()?healthCard():'')}
+/* ===== الرئيسية: 4 أرقام · كارت النهارده بشريط تقدّم · اختصارات · محتاج انتباهك · والقوايم في الآخر ===== */
 function vHome0(){
   const act=S.servees.filter(x=>x.active),srv=S.profiles.filter(p=>(p.role==='servant'||(p.role==='secretary'&&S.cs.some(c=>c.servant_id===p.id)))&&p.active),pend=S.profiles.filter(p=>p.pending&&!p.active);
   const P=S.att.filter(a=>a.status==='present').length,B=S.att.filter(a=>a.status==='absent').length;
   const bd=act.filter(x=>x.birth_date).map(x=>({x,...nextBday(x.birth_date)})).filter(o=>o.days<=7).sort((a,b)=>a.days-b.days);
   const lbl=o=>o.days===0?'النهارده':o.days===1?'بكرة':'بعد '+o.days+' أيام · '+o.date.toLocaleDateString('ar-EG',{day:'numeric',month:'long'});
-    const ms=S.ah===null?null:meetStats(56),sv=ms?srvSeries():{series:[]},ser=ms?ms.series:[];
+  const ms=S.ah===null?null:meetStats(56),sv=ms?srvSeries():{series:[]},ser=ms?ms.series:[];
   const lastP=ser.length?ser[ser.length-1]:null,lastS=sv.series.length?sv.series[sv.series.length-1]:null;
   const newM=act.filter(x=>(x.created_at||'').slice(0,10)>=ago(30)).length,thin=S.classes.filter(c=>S.cs.filter(x=>x.class_id===c.id).length<2).length;
-  const kp=(t,v,sub)=>`<div class="kpi"><span>${t}</span><b>${v}</b>${sub||''}</div>`;
-  const tile=(cls,t,ic,v,sub,tab)=>`<div class="tile ${cls}"${tab?` data-a="tab" data-id="${tab}"`:''}><span>${t}</span><i class="ic" aria-hidden="true">${ic}</i><b>${v}</b>${sub||''}</div>`;
-  const nAct=act.length,notYet=Math.max(0,nAct-S.att.length),pTd=nAct?Math.round(P*100/nAct):0;
+  const dShort=a=>{if(a.length<2)return'';const d=a[a.length-1]-a[a.length-2];return d===0?'<i>ثابت</i>':`<i class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d)}%</i>`};
+  const k=(t,v,sub,tab)=>`<div data-a="tab" data-id="${tab}" role="button" tabindex="0"><b>${v}</b><span>${t}</span>${sub||''}</div>`;
+  const nAct=act.length,notYet=Math.max(0,nAct-S.att.length),pr=nAct?Math.round(S.att.length*100/nAct):0;
   const items=ms?homeItems(ms,pend):[];
-  const li=o=>`<div class="li" data-a="tab" data-id="${o.tab}"><span class="dot" style="background:${o.c}"></span><div>${o.t}${o.s?`<small>${o.s}</small>`:''}</div><em style="color:${o.c}">${o.n}</em><u>‹</u></div>`;
-  return `<div class="hero" data-a="tab" data-id="att"><div><small>${fdate(S.date)}</small><h3>سجّل الحضور</h3><p>${S.att.length?`حاضر ${P} · غايب ${B} · لسه ما اتسجّلش ${notYet}`:'لسه ما اتسجّلش حد'}</p><div class="prog"><div style="width:${nAct?Math.round(S.att.length*100/nAct):0}%"></div></div></div><div class="go" aria-hidden="true">✓</div></div>
-  <div class="tiles">${tile('t-dark','المخدومين','🧒',nAct,newM?`<i class="up">▲ ${newM} جدد آخر 30 يوم</i>`:'','servees')}${tile('t-mint','حضور آخر اجتماع','📊',lastP===null?'—':lastP+'%',delta(ser),'ana')}${tile('t-peach','الخدام','🤝',srv.length,thin?`<i class="dn">${thin} فصول أقل من خادمين</i>`:'','srv')}${tile('t-lav','حضور الخدام','🙋',lastS===null?'—':lastS+'%',delta(sv.series),'sat')}</div>
-  <div class="chips2"><button data-a="tab" data-id="follow">📞 الافتقاد</button><button data-a="tab" data-id="comp">🏆 المسابقات</button><button data-a="tab" data-id="servees">➕ مخدوم</button><button data-a="tab" data-id="ana">📈 التحليلات</button></div>
-  <h3 class="sh">محتاج انتباهك${items.length?` <small>${items.length}</small>`:''}</h3>
-  <div class="list">${items.map(li).join('')||'<div class="empty" style="padding:12px">مفيش حاجة محتاجة انتباه دلوقتي. ✓</div>'}</div>
-  ${absCard(absList(),5,true)}
-  ${ms?`<div class="card"><h2>اتجاه الحضور <small>آخر 8 اجتماعات</small></h2>${trendSvg(ser.slice(-8),sv.series.slice(-8))}</div>${gradeCard(ms)}`:''}
-  ${pend.length?`<div class="card" style="border-color:var(--gold)"><h2>مستنيين موافقة (${pend.length})</h2>${pend.map(p=>`<div class="row"><div>${esc(p.full_name||'بدون اسم')}${badge(p.section)}${p.phone?`<small dir="ltr" style="text-align:right">${esc(p.phone)}</small>`:''}</div><button class="s on" data-a="togUser" data-id="${p.id}">موافقة</button></div>`).join('')}</div>`:''}
-  <div class="card"><h2>أعياد ميلاد الأسبوع (${bd.length})</h2>${bd.map(o=>{const ph=normPhone(o.x.phone||'');const wa=ph?`<a target="_blank" rel="noopener" class="s" style="text-decoration:none;display:inline-block" href="https://wa.me/20${ph.slice(1)}?text=${encodeURIComponent('كل سنة وانت طيب يا '+o.x.full_name.split(' ')[0]+' 🎂 ربنا يفرّح قلبك. خدمة إعدادي')}">تهنئة</a>`:'';return `<div class="row"><div class="who">${av(o.x,36)}<div>${esc(o.x.full_name)}<small>${esc(cname(o.x.class_id))} · ${lbl(o)}</small></div></div>${wa}</div>`}).join('')||'<div class="empty">مفيش أعياد ميلاد الأسبوع ده.</div>'}</div>`;
+  const li=o=>`<div class="r2 tap" data-a="tab" data-id="${o.tab}" role="button" tabindex="0"><span class="dot" style="background:${o.c}"></span><div class="m"><span class="t">${o.t}</span>${o.s?`<span class="u">${o.s}</span>`:''}</div><b style="color:${o.c}">${o.n}</b><span class="go" aria-hidden="true">‹</span></div>`;
+  const bdRow=o=>{const ph=normPhone(o.x.phone||'');const wa=ph?`<a target="_blank" rel="noopener" class="ib" title="تهنئة" aria-label="تهنئة ${esc(o.x.full_name)}" href="https://wa.me/20${ph.slice(1)}?text=${encodeURIComponent('كل سنة وانت طيب يا '+o.x.full_name.split(' ')[0]+' 🎂 ربنا يفرّح قلبك. خدمة إعدادي')}">🎂</a>`:'';return `<div class="r2">${av(o.x)}<div class="m"><span class="t">${esc(o.x.full_name)}</span><span class="u">${esc(cname(o.x.class_id))} · ${lbl(o)}</span></div>${wa}</div>`};
+  return uiHead('الرئيسية',{sub:`<span>${fdate(S.date)}</span>`,act:'<button class="ah-b" data-a="tab" data-id="att">✓ الحضور</button>'})
+  +`<div class="k4">${k('المخدومين',nAct,newM?`<i class="up">+${newM} جدد</i>`:'','servees')}${k('حضور آخر اجتماع',lastP===null?'—':lastP+'%',dShort(ser),'ana')}${k('الخدام',srv.length,thin?`<i class="dn">${thin} فصل ناقص</i>`:'','srv')}${k('حضور الخدام',lastS===null?'—':lastS+'%',dShort(sv.series),'sat')}</div>`
+  +`<div class="hero" data-a="tab" data-id="att" role="button" tabindex="0"><div><small>${fdate(S.date)}</small><h3>النهارده</h3><p>${S.att.length?`حاضر ${P} · غايب ${B} · لسه ما اتسجّلش ${notYet}`:'لسه ما اتسجّلش حد · دوس وسجّل الحضور'}</p><div class="prog"><div style="width:${pr}%"></div></div><p>اتسجّل ${S.att.length} من ${nAct} · ${pr}%</p></div><div class="go" aria-hidden="true">✓</div></div>`
+  +uiChips([['follow','📞 الافتقاد'],['comp','🏆 المسابقات'],['servees','➕ مخدوم'],['ana','📈 التحليلات']].filter(([t])=>!S._T||S._T.has(t)),null,'tab')
+  +`<div class="gh">محتاج انتباهك${items.length?` <small>${items.length}</small>`:''}</div><div class="lst">${items.map(li).join('')||'<div class="empty" style="padding:14px">مفيش حاجة محتاجة انتباه دلوقتي. ✓</div>'}</div>`
+  +(pend.length?`<div class="gh">مستنيين موافقة <small>${pend.length}</small></div><div class="lst">${pend.map(p=>`<div class="r2"><div class="m"><span class="t">${esc(p.full_name||'بدون اسم')}${badge(p.section)}</span>${p.phone?`<span class="u" dir="ltr" style="text-align:right">${esc(p.phone)}</span>`:'<span class="u">حساب جديد</span>'}</div><button class="s on" data-a="togUser" data-id="${p.id}">موافقة</button></div>`).join('')}</div>`:'')
+  +absCard(absList(),5,true)
+  +`<div class="gh">أعياد ميلاد الأسبوع <small>${bd.length}</small></div><div class="lst">${bd.map(bdRow).join('')||'<div class="empty" style="padding:14px">مفيش أعياد ميلاد الأسبوع ده.</div>'}</div>`
+  +(ms?`<div class="card"><h2>اتجاه الحضور <small>آخر 8 اجتماعات</small></h2>${trendSvg(ser.slice(-8),sv.series.slice(-8))}</div>${gradeCard(ms)}`:'');
 }
 const TBL={profiles:'مستخدم',servees:'مخدوم',classes:'فصل',class_servants:'ربط خادم بفصل',parent_links:'ربط ولي أمر',invites:'دعوة'};
 const OPL={INSERT:'إضافة',UPDATE:'تعديل',DELETE:'حذف'};
@@ -651,18 +726,42 @@ function buildImport(text,cid){
   });
   return{cid,ok,dup,bad,rej};
 }
-function vAtt(){
-  if(isMass())return vAttMass();
-  if(!aCl().length)return '<div class="card"><div class="empty">مفيش فصول لسه.</div></div>';
-  const cid=attCid(),L=attServees(cid),A=Object.fromEntries(S.att.map(a=>[a.servee_id,a.status]));
-  const P=L.filter(x=>A[x.id]==='present').length,B=L.filter(x=>A[x.id]==='absent').length,E=L.filter(x=>A[x.id]==='excused').length,N=Object.fromEntries(S.att.map(a=>[a.servee_id,a.note||'']));
-  return `<div class="card">${MK_TABS()}<h2>حضور المخدومين</h2>
-  ${attSel(cid)}<input type="date" data-a="attDate" value="${S.date}" max="${today()}">
-  <button class="p" data-a="scan">مسح كارت QR</button>
-  <div class="cnt"><span>حاضر ${P}</span><span>غايب ${B}</span><span>معتذر ${E}</span><span>لسه ${L.length-P-B-E}</span></div>
-  <button class="s" data-a="restAbs">سجّل الباقي غياب</button></div>
-  <div class="card"><h2>المخدومين (${L.length})</h2>${L.map(x=>`<div class="row"><div class="who">${av(x)}<div>${esc(x.full_name)}${clsTag(x,cid)}<small><button class="s" data-a="photo" data-id="${x.id}">📷 ${x.photo_path?'غيّر الصورة':'ضيف صورة'}</button></small>${A[x.id]==='excused'?`<small>معتذر${N[x.id]?' · '+esc(N[x.id]):''}</small>`:''}</div></div><div class="acts"><button class="s ${A[x.id]==='present'?'on':''}" data-a="mark" data-id="${x.id}|present">حاضر</button><button class="s ${A[x.id]==='excused'?'on':''}" data-a="mark" data-id="${x.id}|excused">معتذر</button><button class="s ${A[x.id]==='absent'?'on bad':''}" data-a="mark" data-id="${x.id}|absent">غايب</button></div></div>`).join('')||'<div class="empty">مفيش مخدومين في الفصل ده.</div>'}</div>`;
+/* تسجيل حضور واحد: بيحدّث الصف على الجهاز على طول من غير ما يجيب حضور اليوم كله من النت */
+function attLocal(M,sid,st,note){
+  const k=M?'matt':'att',hk=M?'mah':'ah';
+  S[k]=(S[k]||[]).filter(x=>x.servee_id!==sid);if(st!=='clear')S[k].push({servee_id:sid,status:st,note:note||''});
+  if(Array.isArray(S[hk])){S[hk]=S[hk].filter(x=>!(x.servee_id===sid&&x.att_date===S.date));if(st!=='clear')S[hk].push({servee_id:sid,att_date:S.date,status:st})}
+  S._cms=null;
 }
+async function attSet(M,sid,st,note){
+  const r=M?await sb.rpc('kh_mass_mark',{p_servee:sid,p_date:S.date,p_status:st,p_note:st==='excused'?note:null})
+    :st==='excused'?await sb.rpc('kh_mark_excuse',{p_servee:sid,p_date:S.date,p_note:note}):await sb.rpc('kh_mark',{p_servee:sid,p_date:S.date,p_status:st});
+  if(r.error)return toast(M?mErr(r.error):rpcErr(r.error));
+  attLocal(M,sid,st,note);render();
+}
+/* سبب الاعتذار: اختيارات بضغطة بدل سؤال مكتوب فيه «مسافر» جاهزة */
+const EXC_R=['مسافر','مريض','امتحانات','ظروف عائلية'];
+BS.exc=id=>{const[k,sid]=String(id).split('|'),x=(S.allSv||S.servees).find(y=>y.id===sid);if(!x)return null;
+  return{t:'سبب اعتذار '+fst(x.full_name)+(k==='m'?' عن القداس':''),h:`<div class="sact" style="grid-template-columns:1fr 1fr">${EXC_R.map(r=>`<button data-a="excGo" data-id="${r}">${r}</button>`).join('')}</div><div class="card" style="margin-top:10px"><input id="exc_t" maxlength="120" placeholder="سبب تاني..." aria-label="سبب تاني"><button class="p" data-a="excGo" data-id="_">حفظ السبب ده</button></div><div class="sact"><button data-a="excGo" data-id="">معتذر من غير سبب</button></div>`}};
+/* ===== الحضور: هيدر (حاضر/الإجمالي + تقدّم + التاريخ) · تبويبات مين وإيه · شرائح الفصول · زرار 3 حالات لكل واحد ===== */
+const attWhoTabs=()=>{const L=[['att','المخدومين'],['sat',canManage()?'الخدام':'حضوري'],['secatt','الأمناء']].filter(([k])=>!S._T||S._T.has(k));return L.length>1?uiTabs(L,S.tab,'tab'):''};
+const triBtns=(a,id,cur,order=['present','excused','absent'])=>`<div class="tri" role="group">${order.map(k=>`<button class="${cur===k?'on ':''}k${k==='present'?1:k==='excused'?2:3}" data-a="${a}" data-id="${id}|${k}" aria-pressed="${cur===k}">${SST[k]}</button>`).join('')}</div>`;
+const avBtn=(x,a)=>`<button class="avb" data-a="${a}" data-id="${x.id}" aria-label="${x.photo_path?'غيّر صورة':'ضيف صورة'} ${esc(x.full_name||'')}" title="${x.photo_path?'غيّر الصورة':'ضيف صورة'}">${av(x)}</button>`;
+const dWarn=d=>d&&d!==today()?`<button class="ah-w" data-a="toToday">⚠ ده مش تاريخ النهارده · ارجع للنهارده</button>`:'';
+const attStats=(P,B,E,R)=>`<div class="sts"><span class="ok">حاضر ${P}</span><span class="no">غايب ${B}</span><span class="ex">معتذر ${E}</span><span>لسه ${R}</span></div>`;
+function attServeeView(M){
+  const T=M?'حضور القداس':'حضور المخدومين';
+  if(!aCl().length)return uiHead(T)+attWhoTabs()+MK_TABS()+'<div class="card"><div class="empty">مفيش فصول لسه.</div></div>';
+  const src=M?S.matt:S.att,cid=attCid(),L=attServees(cid),A=Object.fromEntries(src.map(a=>[a.servee_id,a.status])),N=Object.fromEntries(src.map(a=>[a.servee_id,a.note||'']));
+  const P=L.filter(x=>A[x.id]==='present').length,B=L.filter(x=>A[x.id]==='absent').length,E=L.filter(x=>A[x.id]==='excused').length,R=L.length-P-B-E;
+  const cls=aCl(),myc=new Set(canManage()?[]:(S.cs||[]).filter(x=>x.servant_id===S.p.id).map(x=>x.class_id)),chips=cls.length>1?uiChips([['all','كل الفصول',attServees('all').length]].concat(cls.slice().sort((a,b)=>(myc.has(b.id)?1:0)-(myc.has(a.id)?1:0)).map(c=>[c.id,(myc.has(c.id)?'★ ':'')+cLabel(c),attServees(c.id).length])),cid,'attChip'):'';
+  const row=x=>`<div class="row ar"><div class="who">${avBtn(x,'photo')}<div>${esc(x.full_name)}${clsTag(x,cid)}${A[x.id]==='excused'?`<small>معتذر${N[x.id]?' · '+esc(N[x.id]):''}</small>`:''}</div></div>${triBtns(M?'mmark':'mark',x.id,A[x.id])}</div>`;
+  return uiHead(T,{n:P+'/'+L.length,nl:'حاضر',act:'<button class="ah-b" data-a="scan" aria-label="مسح كارت QR">📷 QR</button>',sub:`<input type="date" data-a="attDate" value="${S.date}" max="${today()}" aria-label="التاريخ"><span>اتسجّل ${P+B+E} من ${L.length}</span>${dWarn(S.date)}`,prog:L.length?Math.round((P+B+E)*100/L.length):0})
+  +attWhoTabs()+MK_TABS()+chips+attStats(P,B,E,R)
+  +`<button class="b48 warn" data-a="restAbs"${R?'':' disabled'}>سجّل الباقي غياب (${R})</button><div data-qa></div><!--att-x-->`
+  +`<div class="lst">${L.map(row).join('')||'<div class="empty" style="padding:14px">مفيش مخدومين في الفصل ده.</div>'}</div>`+(R?`<button class="b48" data-x="qAll">✓ حضّر كل اللي لسه (${R})</button>`:'');
+}
+function vAtt(){return attServeeView(isMass())}
 const SAT_GR=[['1','خدام أولى'],['2','خدام تانية'],['3','خدام تالتة'],['0','خدام غير محدد الفصل']];
 const grNorm=t=>String(t||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه');
 const clsGrade=c=>{const t=grNorm((c.name||'')+' '+(c.stage||''));return /اول/.test(t)?'1':/تان|ثان/.test(t)?'2':/تالت|ثالث/.test(t)?'3':''};
@@ -674,26 +773,29 @@ const secList=()=>S.profiles.filter(p=>p.role==='secretary'&&p.active);
 const attList=()=>servList().concat(secList());
 function vSat(){
   if(!canManage()){
-    const SA=isMass()?S.sma:S.sa,H=SA.filter(x=>x.servant_id===S.p.id).sort((a,b)=>b.att_date.localeCompare(a.att_date)),P=H.filter(x=>x.status==='present').length;
-    return `<div class="card"><div class="who">${av(S.p,56)}<div>${esc(S.p.full_name||'')}<small><button class="s" data-a="sphoto" data-id="${S.p.id}">${S.p.photo_path?'غيّر صورتي':'ضيف صورتك'}</button></small></div></div></div><div class="card">${MK_TABS()}<h2>${isMass()?'حضوري في القداس':'حضوري'}</h2><div class="cnt"><span>حاضر ${P}</span><span>غايب ${H.filter(x=>x.status==='absent').length}</span><span>معتذر ${H.filter(x=>x.status==='excused').length}</span>${P+H.filter(x=>x.status==='absent').length?`<span>نسبة الحضور ${Math.round(P*100/(P+H.filter(x=>x.status==='absent').length))}%</span>`:''}</div></div>
-    <div class="card"><h2>آخر الأيام</h2>${H.slice(0,30).map(h=>`<div class="row"><div>${fdate(h.att_date)}</div><span style="font-weight:700;color:${h.status==='present'?'#1b7a43':h.status==='excused'?'var(--mut)':'var(--red)'}">${SST[h.status]}</span></div>`).join('')||'<div class="empty">لسه مفيش حضور متسجّل.</div>'}</div>`;
+    const M=isMass(),SA=M?S.sma:S.sa,H=SA.filter(x=>x.servant_id===S.p.id).sort((a,b)=>b.att_date.localeCompare(a.att_date)),P=H.filter(x=>x.status==='present').length,B=H.filter(x=>x.status==='absent').length,E=H.filter(x=>x.status==='excused').length,pc=P+B?Math.round(P*100/(P+B)):null;
+    const col=st=>st==='present'?'#1b7a43':st==='excused'?'var(--mut)':'var(--red)';
+    return uiHead(M?'حضوري في القداس':'حضوري',{n:pc===null?'—':pc+'%',nl:'نسبة الحضور',prog:pc})+attWhoTabs()+MK_TABS()+'<!--sat-x-->'
+    +`<div class="lst"><div class="r2">${avBtn(S.p,'sphoto')}<div class="m"><span class="t">${esc(S.p.full_name||'')}</span><span class="u">${S.p.photo_path?'اضغط على الصورة عشان تغيّرها':'اضغط على الدايرة وضيف صورتك'}</span></div></div></div>`
+    +attStats(P,B,E,0).replace(/<span>لسه 0<\/span>/,'')
+    +`<div class="gh">آخر الأيام <small>${Math.min(30,H.length)}</small></div><div class="lst">${H.slice(0,30).map(h=>`<div class="r2"><div class="m"><span class="t">${fdate(h.att_date)}</span></div><b style="color:${col(h.status)}">${SST[h.status]}</b></div>`).join('')||'<div class="empty" style="padding:14px">لسه مفيش حضور متسجّل.</div>'}</div>`;
   }
   const M=isMass(),SA=M?S.sma:S.sa,L=attList(),A=Object.fromEntries(SA.filter(x=>x.att_date===S.date).map(x=>[x.servant_id,x.status]));
-  const P=L.filter(x=>A[x.id]==='present').length,B=L.filter(x=>A[x.id]==='absent').length,E=L.filter(x=>A[x.id]==='excused').length;
-  const row=x=>{const q=srvPct(x.id,56,SA);return `<div class="row"><div class="who">${av(x)}<div>${esc(x.full_name||'بدون اسم')}<small><button class="s" data-a="sphoto" data-id="${x.id}">📷 ${x.photo_path?'غيّر الصورة':'ضيف صورة'}</button></small>${q.n?`<small>حضور ${q.pct}% آخر 8 أسابيع${q.n>=3&&q.pct<60?' <span class="tag r">غير منتظم</span>':''}</small>`:''}</div></div><div class="acts"><button class="s ${A[x.id]==='present'?'on':''}" data-a="${M?'smmark':'smark'}" data-id="${x.id}|present">حاضر</button><button class="s ${A[x.id]==='absent'?'on bad':''}" data-a="${M?'smmark':'smark'}" data-id="${x.id}|absent">غايب</button><button class="s ${A[x.id]==='excused'?'on':''}" data-a="${M?'smmark':'smark'}" data-id="${x.id}|excused">معتذر</button></div></div>`};
-  const grp=(arr,title)=>arr.length?`<div class="card"><h2>${title} (${arr.length})</h2>${arr.map(row).join('')}</div>`:'';
+  const P=L.filter(x=>A[x.id]==='present').length,B=L.filter(x=>A[x.id]==='absent').length,E=L.filter(x=>A[x.id]==='excused').length,R=L.length-P-B-E;
+  const row=x=>{const q=srvPct(x.id,56,SA);return `<div class="row ar"><div class="who">${avBtn(x,'sphoto')}<div>${esc(x.full_name||'بدون اسم')}<small>${q.n?`حضور ${q.pct}% آخر 8 أسابيع${q.n>=3&&q.pct<60?' <span class="tag r">غير منتظم</span>':''}`:'لسه مفيش حضور آخر 8 أسابيع'}</small></div></div>${triBtns(M?'smmark':'smark',x.id,A[x.id])}</div>`};
+  const grp=(arr,title)=>arr.length?`<div class="card gcard"><div class="gh">${title}<small>${arr.length}</small></div><div class="lst">${arr.map(row).join('')}</div></div>`:'';
   const byGrade=(arr,pre)=>SAT_GR.map(([k,n])=>grp(arr.filter(x=>x.role!=='secretary'&&srvGrade(x)===k),pre+n)).join('');
   const secs=isAdmin()&&!S.sec?[['boys','خدمة بنين'],['girls','خدمة بنات']]:[['','']];
   let body=secs.map(([sc,sn])=>grp(L.filter(x=>x.role==='secretary'&&(!sc||x.section===sc)),sn?'أمناء '+sn:'أمناء الخدمة')+byGrade(sc?L.filter(x=>srvSection(x)===sc):L,sn?sn+' · ':'')).join('');
   if(isAdmin()&&!S.sec)body+=grp(L.filter(x=>x.role!=='secretary'&&!srvSection(x)),'بدون قسم')+grp(L.filter(x=>x.role==='secretary'&&!x.section),'أمناء بدون قسم');
-  return `<div class="card">${MK_TABS()}<h2>${M?'حضور الخدام في القداس':'حضور الخدام'}</h2><input type="date" data-a="satDate" value="${S.date}" max="${today()}">
-  <div class="cnt"><span>حاضر ${P}</span><span>غايب ${B}</span><span>معتذر ${E}</span><span>لسه ${L.length-P-B-E}</span></div>
-  <button class="s" data-a="satRest">سجّل الباقي غياب</button></div>${body||'<div class="card"><div class="empty">مفيش خدام مفعّلين لسه.</div></div>'}`;
+  return uiHead(M?'حضور الخدام · القداس':'حضور الخدام',{n:P+'/'+L.length,nl:'حاضر',act:'<!--sat-act-->',sub:`<input type="date" data-a="satDate" value="${S.date}" max="${today()}" aria-label="التاريخ"><span>اتسجّل ${P+B+E} من ${L.length}</span>${dWarn(S.date)}`,prog:L.length?Math.round((P+B+E)*100/L.length):0})
+  +attWhoTabs()+MK_TABS()+attStats(P,B,E,R)+`<button class="b48 warn" data-a="satRest"${R?'':' disabled'}>سجّل الباقي غياب (${R})</button><div data-qa></div><!--sat-x-->`
+  +(body||'<div class="card"><div class="empty">مفيش خدام مفعّلين لسه.</div></div>')+(R?`<button class="b48" data-x="qAll" style="margin-top:12px">✓ حضّر كل اللي لسه (${R})</button>`:'');
 }
 /* ===== حضور القداس (مخدومين وخدام): جداول منفصلة عن الاجتماع (27_mass_attendance.sql) ===== */
 const isMass=()=>S.mk==='mass';
-const MK_TABS=()=>`<div class="seg"><button data-a="mk" data-id="meeting" class="${isMass()?'':'on'}">🗓 الاجتماع</button><button data-a="mk" data-id="mass" class="${isMass()?'on':''}">⛪ القداس</button></div>`;
-const mErr=e=>navigator.onLine===false?'تسجيل القداس محتاج إنترنت':rpcErr(e);
+const MK_TABS=()=>uiTabs([['meeting','🗓 الاجتماع'],['mass','⛪ القداس']],isMass()?'mass':'meeting','mk');
+const mErr=e=>rpcErr(e);
 const MASS_TH=3;
 /* إحصائية قداس مخدوم: قداسات الفصل = الأيام اللي اتسجّل فيها قداس لأي حد من الفصل. المعتذر مش بيتحسب غياب ومش بيقطع العدّ */
 function massStat(x,rows,sv,days){
@@ -706,17 +808,7 @@ function massStat(x,rows,sv,days){
   const n=pr+ab;
   return{sessions:n,present:pr,absent:ab,excused:ex,pct:n?Math.round(pr*100/n):null,streak,last,m,dates};
 }
-function vAttMass(){
-  if(!aCl().length)return '<div class="card"><div class="empty">مفيش فصول لسه.</div></div>';
-  const cid=attCid(),L=attServees(cid),A=Object.fromEntries(S.matt.map(a=>[a.servee_id,a.status])),N=Object.fromEntries(S.matt.map(a=>[a.servee_id,a.note||'']));
-  const P=L.filter(x=>A[x.id]==='present').length,B=L.filter(x=>A[x.id]==='absent').length,E=L.filter(x=>A[x.id]==='excused').length;
-  return `<div class="card">${MK_TABS()}<h2>حضور القداس · المخدومين</h2>
-  ${attSel(cid)}<input type="date" data-a="attDate" value="${S.date}" max="${today()}">
-  <button class="p" data-a="scan">مسح كارت QR</button>
-  <div class="cnt"><span>حاضر ${P}</span><span>غايب ${B}</span><span>معتذر ${E}</span><span>لسه ${L.length-P-B-E}</span></div>
-  <button class="s" data-a="restAbs">سجّل الباقي غياب</button></div>
-  <div class="card"><h2>المخدومين (${L.length})</h2>${L.map(x=>`<div class="row"><div class="who">${av(x)}<div>${esc(x.full_name)}${clsTag(x,cid)}<small><button class="s" data-a="photo" data-id="${x.id}">📷 ${x.photo_path?'غيّر الصورة':'ضيف صورة'}</button></small>${A[x.id]==='excused'?`<small>معتذر${N[x.id]?' · '+esc(N[x.id]):''}</small>`:''}</div></div><div class="acts"><button class="s ${A[x.id]==='present'?'on':''}" data-a="mmark" data-id="${x.id}|present">حاضر</button><button class="s ${A[x.id]==='excused'?'on':''}" data-a="mmark" data-id="${x.id}|excused">معتذر</button><button class="s ${A[x.id]==='absent'?'on bad':''}" data-a="mmark" data-id="${x.id}|absent">غايب</button></div></div>`).join('')||'<div class="empty">مفيش مخدومين في الفصل ده.</div>'}</div>`;
-}
+function vAttMass(){return attServeeView(true)}
 function massProfileCard(x){
   const st=massStat(x,S.mah,S.servees,90),sd=d=>new Date(d+'T00:00:00').toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'});
   return `<div class="card"><h2>حضور القداس (آخر 90 يوم)</h2><div class="cnt">${st.dates.length?`<span>حاضر ${st.present}</span><span>غايب ${st.absent}</span>${st.excused?`<span>معتذر ${st.excused}</span>`:''}${st.sessions?`<span>نسبة الحضور ${st.pct}%</span>`:''}`:'<span>لسه مفيش حضور قداس متسجّل</span>'}</div>
@@ -783,6 +875,7 @@ function vDutyMine(){
   ${up.map(card).join('')||'<div class="card"><div class="empty">مفيش مهام عليك في الاجتماعات الجاية.</div></div>'}
   ${past.length?`<div class="card"><h2>اللي فاتت</h2>${past.map(x=>`<div class="row"><div>${esc(x.title)}<small>${fdate(x.meet_date)}</small></div>${dstat(x.status)}</div>`).join('')}</div>`:''}`;
 }
+BS.dutyNew=()=>{if(!canManage())return null;if(!S._dutyForm)vDutyMgr();return{t:'توزيعة جديدة',h:S._dutyForm}};
 function vDutyMgr(){
   const td=today(),A=dutyRows(),sv=servList().sort((a,b)=>(a.full_name||'').localeCompare(b.full_name||'','ar'));
   const dates=[...new Set(A.map(x=>x.meet_date))].sort().reverse();
@@ -790,7 +883,7 @@ function vDutyMgr(){
   const D=A.filter(x=>x.meet_date===S.dd),cnt=st=>D.filter(x=>x.status===st).length;
   let ht='';try{ht=localStorage.getItem('khedma_dtime')||''}catch(_){}
   const sname_=p=>esc(p.full_name||'بدون اسم')+(isAdmin()&&p.section?badge(p.section):'');
-  const form=`<div class="card"><h2>توزيعة جديدة</h2>
+  const form=`<div class="card">
     <div class="acts" style="justify-content:space-between;margin-bottom:4px"><b id="du_cnt">اختار الخدام (0)</b><span><button class="s" data-a="dutyAll">اختيار الكل</button><button class="s" data-a="dutyNone">مسح</button></span></div>
     <input type="search" data-a="msgfind" placeholder="ابحث باسم الخادم" autocomplete="off" aria-label="بحث">
     <div class="pkbox">${sv.map(p=>`<label class="pk smlbl" data-n="${esc(nz(p.full_name))}"><input type="checkbox" class="duck" data-a="dutyCk" value="${p.id}"><span class="nm">${esc(p.full_name||'بدون اسم')}</span>${isAdmin()&&p.section?`<span class="bd">${esc(SEC[p.section]||'')}</span>`:''}</label>`).join('')||'<div class="empty">مفيش خدام.</div>'}</div>
@@ -800,6 +893,7 @@ function vDutyMgr(){
     <select id="du_c"><option value="">الفصل (اختياري)</option>${opts(S.classes,cLabel)}</select>
     <div class="two"><input id="du_d" type="date" value="${S.dd&&S.dd>=td?S.dd:td}" aria-label="تاريخ الاجتماع"><input id="du_h" type="time" value="${esc(ht)}" aria-label="ساعة الاجتماع"></div>
     <button class="p" data-a="dutyAdd">توزيع وإرسال إشعار للخادم</button></div>`;
+  S._dutyForm=form;
   const dec=A.filter(x=>x.status==='declined'&&x.meet_date>=td);
   const decCard=dec.length?`<div class="card" style="border-color:var(--red)"><h2>⚠️ اعتذروا عن التوزيعة (${dec.length})</h2>${dec.map(x=>{const p=S.profiles.find(q=>q.id===x.assigned_to)||{};return `<div class="row" style="align-items:flex-start"><div><b>${sname_(p)}</b> · ${esc(x.title)}<small>${DK[x.kind]||''}${dcls(x)} · ${fdate(x.meet_date)} · ${ftime(x.meet_time)}</small><small style="color:var(--red)">السبب: ${esc(x.decline_reason||'—')}</small></div><div class="acts"><select id="du_re_${x.id}" style="width:auto;margin:0"><option value="">أسندها لـ...</option>${opts(sv.filter(q=>q.id!==x.assigned_to),q=>q.full_name||'بدون اسم')}</select><button class="s on" data-a="dutyRe" data-id="${x.id}">إسناد</button></div></div>`}).join('')}</div>`:'';
   const by={};D.forEach(x=>(by[x.assigned_to]=by[x.assigned_to]||[]).push(x));
@@ -809,13 +903,13 @@ function vDutyMgr(){
   const none=sv.filter(p=>!by[p.id]);
   const times=[...new Set(D.map(x=>ftime(x.meet_time)))].join(' / ');
   const list=S.dd?`<div class="card"><h2>${fdate(S.dd)}${times?' · '+times:''}</h2>
-    <select data-a="dutyDate">${dates.map(d=>{const L=A.filter(x=>x.meet_date===d);return `<option value="${d}"${d===S.dd?' selected':''}>${fdate(d)} · خلّص ${L.filter(x=>x.status==='done').length} من ${L.length}${d===td?' (النهارده)':''}</option>`}).join('')}</select>
+    ${uiChips(dates.slice(0,12).map(d=>{const L=A.filter(x=>x.meet_date===d);return [d,(d===td?'النهارده · ':'')+fdate(d),L.filter(x=>x.status==='done').length+'/'+L.length]}),S.dd,'dutyDay')}
     <div class="cnt"><span>✅ خلّص ${cnt('done')}</span><span>⏳ جاري ${cnt('doing')}</span><span>🕓 لسه ${cnt('todo')}</span><span>❌ اعتذر ${cnt('declined')}</span></div>
     <div class="acts" style="justify-content:flex-start"><button class="s" data-a="dutyRefresh">🔄 تحديث</button>${D.some(dutyOpen)?`<button class="s on" data-a="dutyNudge">🔔 ذكّر اللي لسه (${D.filter(dutyOpen).length})</button>`:''}</div></div>
     ${groups.map(g=>`<div class="card"><h2>${sname_(g.p)} <small style="display:inline;font-weight:400;color:var(--mut)">خلّص ${g.L.filter(x=>x.status==='done').length} من ${g.L.length}</small></h2>${g.L.map(x=>`<div class="row" style="align-items:flex-start"><div>${esc(x.title)} ${dstat(x.status)}<small>${DK[x.kind]||''}${dcls(x)}${x.details?' · '+esc(x.details.length>90?x.details.slice(0,90)+'…':x.details):''}</small>${x.status==='declined'?`<small style="color:var(--red)">السبب: ${esc(x.decline_reason||'—')}</small>`:''}${x.status==='done'&&x.done_at?`<small>خلّص ${new Date(x.done_at).toLocaleString('ar-EG',{weekday:'long',hour:'numeric',minute:'2-digit'})}</small>`:''}</div><div class="acts">${x.status==='done'?`<button class="s" data-a="dutySt" data-id="${x.id}|todo">رجوع</button>`:x.status!=='declined'?`<button class="s on" data-a="dutySt" data-id="${x.id}|done">تم</button>`:''}<button class="s d" data-a="dutyDel" data-id="${x.id}">حذف</button></div></div>`).join('')}</div>`).join('')}
     ${none.length?`<div class="card"><h2>من غير توزيعة (${none.length})</h2><div class="empty">${none.map(p=>esc(p.full_name||'بدون اسم')).join(' · ')}</div></div>`:''}`
-    :'<div class="card"><div class="empty">لسه مفيش توزيعة. ابدأ بإضافة أول مهمة من فوق.</div></div>';
-  return decCard+form+list;
+    :'<div class="card"><div class="empty">لسه مفيش توزيعة. ابدأ بإضافة أول مهمة من زرار ＋.</div></div>';
+  return decCard+list+uiFab('bs','توزيعة جديدة','dutyNew');
 }
 const PST={todo:'لم يبدأ',doing:'جاري',ready:'جاهز'};
 const PF=[['pv','main_verse','الآية الرئيسية',2],['pg','spiritual_goal','الهدف الروحي من الدرس',2],['pi','intro_aid','مقدمة أو وسيلة إيضاح',3],['pl','lesson_verse','آية الدرس',2],['pp','preamble','تمهيد للدرس',3],['ps_','summary','ملخص الدرس',4]];
@@ -829,7 +923,7 @@ function vPrep(){
   const miss=mg?S.classes.filter(c=>!S.lp.some(p=>p.class_id===c.id&&p.prep_date===S.pd&&p.status==='ready')):[];
   const L=S.lp.filter(p=>p.class_id===cid);
   return `<div class="card"><h2>تحضير الدرس</h2>
-  <select data-a="attClass">${opts(S.classes,cLabel,cid)}</select>
+  ${uiChips(S.classes.map(c=>[c.id,cLabel(c)]),cid,'attChip')}
   <input type="date" data-a="prepDate" value="${S.pd}" aria-label="تاريخ الدرس">
   <input id="pt" maxlength="150" placeholder="عنوان الدرس" value="${esc(cur.topic||'')}">
   ${PF.map(([id,k,lb,rw])=>`<label style="display:block;font-weight:600;font-size:14px;margin:2px 0">${lb}</label><textarea id="${id}" rows="${rw}" maxlength="3000">${esc(cur[k]||'')}</textarea>`).join('')}
@@ -999,8 +1093,8 @@ function spOpts(q){
 }
 const spOpenSet=()=>new Set((S.sc||[]).filter(c=>c.status==='open').map(c=>c.servee_id));
 function vSpec(){
-  if(S.sc===undefined||S.sc===null){if(!S._scL){S._scL=1;loadSc().then(()=>{S._scL=0;render()})}return '<div class="card"><div class="empty">جاري التحميل...</div></div>'}
-  if(S.scErr)return `<div class="card"><h2>الحالات الخاصة</h2><div class="empty">${esc(S.scErr)}</div></div>`;
+  if(S.sc===undefined||S.sc===null){if(!S._scL){S._scL=1;loadSc().then(()=>{S._scL=0;render()})}return fuTabs()+'<div class="card"><div class="empty">جاري التحميل...</div></div>'}
+  if(S.scErr)return fuTabs()+`<div class="card"><h2>الحالات الخاصة</h2><div class="empty">${esc(S.scErr)}</div></div>`;
   const st=S.sps||'open',kd=S.spk||'';
   const L=S.sc.filter(c=>(st==='all'||c.status===st)&&(!kd||c.kind===kd)),sv=new Map(S.servees.map(x=>[x.id,x]));
   const form=`<div class="card"><h2>إضافة حالة خاصة</h2><small style="display:block;margin-bottom:6px">الحالات دي سرّية: بتظهر للخدام والأمناء وأبونا بس، مش لأولياء الأمور.</small>
@@ -1008,8 +1102,10 @@ function vSpec(){
   <select id="spkd">${Object.entries(SPK).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select>
   <textarea id="spn" rows="3" placeholder="التفاصيل واللي المطلوب (اختياري)"></textarea><button class="p" data-a="spAdd">إضافة</button></div>`;
   const rows=L.map(c=>{const x=sv.get(c.servee_id);return `<div class="row"><div class="who">${x?av(x,40):''}<div>${esc(x?x.full_name:'؟')}<span class="bd">${SPK[c.kind]||esc(c.kind)}</span>${c.status==='closed'?'<span class="bd" style="background:#dbeadf">اتقفلت</span>':''}<small>${x?esc(cname(x.class_id)):''} · ${fdm(String(c.created_at).slice(0,10))}${c.created_by?' · '+esc(pname(c.created_by)):''}</small>${c.note?`<small style="white-space:pre-wrap">${esc(c.note)}</small>`:''}</div></div><div class="acts">${x?`<button class="s" data-a="pf" data-id="${x.id}">الملف</button>`:''}<button class="s${c.status==='open'?' on':''}" data-a="${c.status==='open'?'spDone':'spReopen'}" data-id="${c.id}">${c.status==='open'?'تم / اتقفلت':'إعادة فتح'}</button><button class="s d" data-a="spDel" data-id="${c.id}">حذف</button></div></div>`}).join('');
-  return form+`<div class="card"><h2>الحالات (${L.length})</h2><div class="two"><select data-a="spStatus">${[['open','المفتوحة'],['closed','المقفولة'],['all','الكل']].map(([k,n])=>`<option value="${k}"${st===k?' selected':''}>${n}</option>`).join('')}</select><select data-a="spKind"><option value="">كل الأنواع</option>${Object.entries(SPK).map(([k,n])=>`<option value="${k}"${kd===k?' selected':''}>${n}</option>`).join('')}</select></div>${rows||'<div class="empty">مفيش حالات بالشكل ده.</div>'}</div>`;
+  S._spForm=form;
+  return fuTabs()+`<div class="card"><h2>الحالات (${L.length})</h2>${uiSet('sps',[['open','المفتوحة'],['closed','المقفولة'],['all','الكل']],st)}${uiSet('spk',[['','كل الأنواع']].concat(Object.entries(SPK)),kd||'')}${rows||'<div class="empty">مفيش حالات بالشكل ده.</div>'}</div>`+uiFab('bs','إضافة حالة خاصة','spNew');
 }
+BS.spNew=()=>{if(!S._spForm)return null;return{t:'إضافة حالة خاصة',h:S._spForm.replace('<h2>إضافة حالة خاصة</h2>','')}};
 /* ===== حضور الأمناء: أمين الخدمة يشوف أمناء قسمه ويسجّل حضور بعض (وحضوره هو كمان) ===== */
 const secPeers=()=>S.profiles.filter(p=>p.role==='secretary'&&p.active&&(isAdmin()||p.id===S.p.id||p.section===S.p.section)).sort((a,b)=>(a.section||'').localeCompare(b.section||'')||(a.full_name||'').localeCompare(b.full_name||'','ar'));
 async function loadSecAtt(){
@@ -1019,33 +1115,49 @@ async function loadSecAtt(){
 }
 function vSecAtt(){
   if(!canManage())return '';
-  if(S.sar===undefined||S.sar===null){if(!S._saL){S._saL=1;loadSecAtt().then(()=>{S._saL=0;render()})}return '<div class="card"><div class="empty">جاري التحميل...</div></div>'}
+  if(S.sar===undefined||S.sar===null){if(!S._saL){S._saL=1;loadSecAtt().then(()=>{S._saL=0;render()})}return uiHead('حضور الأمناء')+attWhoTabs()+'<div class="card"><div class="empty">جاري التحميل...</div></div>'}
   const d=S.sad||today(),L=secPeers(),A=Object.fromEntries(S.sar.filter(x=>x.att_date===d).map(x=>[x.servant_id,x.status]));
-  const P=L.filter(x=>A[x.id]==='present').length,B=L.filter(x=>A[x.id]==='absent').length,E=L.filter(x=>A[x.id]==='excused').length;
+  const P=L.filter(x=>A[x.id]==='present').length,B=L.filter(x=>A[x.id]==='absent').length,E=L.filter(x=>A[x.id]==='excused').length,R=L.length-P-B-E;
   const pct=id=>{const r=S.sar.filter(x=>x.servant_id===id&&x.att_date>=ago(56)),p=r.filter(x=>x.status==='present').length,a=r.filter(x=>x.status==='absent').length;return p+a?Math.round(p*100/(p+a)):null};
-  const row=x=>{const q=pct(x.id),me=x.id===S.p.id;return `<div class="row"><div class="who">${av(x)}<div>${esc(x.full_name||'بدون اسم')}${me?'<span class="bd">أنت</span>':''}${isAdmin()?badge(x.section):''}${q!==null?`<small>حضور ${q}% آخر 8 أسابيع</small>`:''}</div></div><div class="acts">${[['present','حاضر',''],['absent','غايب',' bad'],['excused','معتذر','']].map(([k,n,c])=>`<button class="s ${A[x.id]===k?'on'+c:''}" data-a="samark" data-id="${x.id}|${k}">${n}</button>`).join('')}</div></div>`};
+  const row=x=>{const q=pct(x.id),me=x.id===S.p.id;return `<div class="row ar"><div class="who"><span class="avb" style="cursor:default">${av(x)}</span><div>${esc(x.full_name||'بدون اسم')}${me?'<span class="bd">أنت</span>':''}${isAdmin()?badge(x.section):''}<small>${q!==null?`حضور ${q}% آخر 8 أسابيع`:'لسه مفيش حضور آخر 8 أسابيع'}</small></div></div>${triBtns('samark',x.id,A[x.id])}</div>`};
   const only=L.length<=1&&!isAdmin()?'<p class="empty">مش ظاهر ليك أمناء تانيين في قسمك. لو في أمناء تانيين، شغّل ملف 46_secretaries_see_each_other.sql على Supabase.</p>':'';
-  return `<div class="card"><h2>حضور الأمناء</h2><input type="date" data-a="saDate" value="${d}" max="${today()}"><div class="cnt"><span>حاضر ${P}</span><span>غايب ${B}</span><span>معتذر ${E}</span><span>لسه ${L.length-P-B-E}</span></div>${only}${S.sarErr?`<p class="err">${esc(S.sarErr)}</p>`:''}<small>الأمين بيسجّل حضور زمايله وحضوره هو. الضغطة على نفس الزرار تاني بتمسح التسجيل.</small></div>
-  <div class="card"><h2>الأمناء (${L.length})</h2>${L.map(row).join('')||'<div class="empty">مفيش أمناء مفعّلين.</div>'}</div>`;
+  return uiHead('حضور الأمناء',{n:P+'/'+L.length,nl:'حاضر',sub:`<input type="date" data-a="saDate" value="${d}" max="${today()}" aria-label="التاريخ"><span>اتسجّل ${P+B+E} من ${L.length}</span>${dWarn(d)}`,prog:L.length?Math.round((P+B+E)*100/L.length):0})
+  +attWhoTabs()+attStats(P,B,E,R)+only+(S.sarErr?`<p class="err">${esc(S.sarErr)}</p>`:'')+'<p class="empty" style="padding:0 4px 8px;font-size:13px">الأمين بيسجّل حضور زمايله وحضوره هو. الضغطة على نفس الزرار تاني بتمسح التسجيل.</p>'
+  +`<div class="lst">${L.map(row).join('')||'<div class="empty" style="padding:14px">مفيش أمناء مفعّلين.</div>'}</div>`;
 }
 /* تقرير الافتقاد الأسبوعي (من SQL ملف 30): عرض + نسخ + مشاركة واتساب */
 const fuRepCard=()=>{if(!canManage())return'';const t=S.fur;
   return `<div class="card"><h2>📊 تقرير الافتقاد الأسبوعي</h2><small style="display:block;margin-bottom:8px">من أول الأسبوع (السبت) لحد النهارده، وبيجيلك كإشعار تلقائي كل جمعة.</small>${t?`<div style="white-space:pre-wrap;line-height:1.9;background:#f7f9f7;border:1px solid var(--line);border-radius:8px;padding:10px">${esc(t)}</div><div class="acts" style="margin-top:8px"><button class="s on" data-a="fuRepCopy">نسخ</button><a class="s" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block" href="https://wa.me/?text=${encodeURIComponent(t)}">واتساب</a><button class="s" data-a="fuRepX">إخفاء</button></div>`:`<button class="p" data-a="fuRep">${S.furBusy?'جاري التحضير...':'اعرض تقرير الأسبوع'}</button>`}</div>`};
+/* ===== الافتقاد: العدد في الهيدر · شرائح فصول ومعيار · اتصال/واتساب/تسجيل في كل صف · الأدوات في شيت ===== */
+const fuTabs=()=>{const L=[['follow','📞 الافتقاد'],['spec','💛 الحالات الخاصة']].filter(([k])=>!S._T||S._T.has(k));return L.length>1?uiTabs(L,S.tab,'tab'):''};
+const fuWa=x=>{const ph=normPhone(x.phone||'');return ph?'https://wa.me/20'+ph.slice(1)+'?text='+encodeURIComponent('أهلاً يا '+x.full_name.split(' ')[0]+'، افتقدناك في الاجتماع. ربنا يباركك ويحفظك. خدمة إعدادي'):''};
+function fuPickCard(){
+  const pk=S.servees.filter(x=>x.active&&(!S.f||x.class_id===S.f)).sort((p,q)=>(p.full_name||'').localeCompare(q.full_name||'','ar'));
+  return `<div class="card"><h2>افتقاد أي مخدوم</h2><small style="display:block;margin-bottom:6px">لو عايز تفتقد حد من غير ما يكون غايب.</small><input type="search" data-sf="fupick" placeholder="ابحث بالاسم..." autocomplete="off" aria-label="بحث"><select id="fupick"><option value="">اختار المخدوم</option>${pk.map(x=>`<option value="${x.id}">${esc(x.full_name)}${x.class_id?' · '+esc(cname(x.class_id)):''}</option>`).join('')}</select><small>نوع الافتقاد</small><select id="fupk">${FKF.map(k=>`<option value="${k}">${FK[k]}</option>`).join('')}</select>${canManage()?`<small>مين اللي قام بالافتقاد</small><select id="fupw">${fuStaff().map(p=>`<option value="${p.id}"${p.id===S.p.id?' selected':''}>${esc(p.full_name||'بدون اسم')}</option>`).join('')}</select>`:`<small>القائم بالافتقاد: ${esc(S.p.full_name||'أنا')}</small>`}<textarea id="fupn" rows="2" placeholder="ملاحظات (اختياري)"></textarea><button class="p" data-a="fuQuick">حفظ الافتقاد</button><button class="s" data-a="fuPick" style="margin-top:8px">فتح نموذج كامل (تاريخ / متابعة)</button></div>`;
+}
+BS.futools=()=>({t:'أدوات المتابعة',h:fuRepCard()+fuPickCard()+sfCard()+tkCard()});
+BS.fuRow=id=>{
+  const x=S.servees.find(y=>y.id===id);if(!x)return null;
+  const st=servStat(x,histInfo(90)),lf=(S.fu||[]).find(f=>f.servee_id===x.id),ph=normPhone(x.phone||''),w=fuWa(x);
+  return{t:x.full_name,h:`<div class="lst"><div class="r2">${av(x)}<div class="m"><span class="t">${esc(cname(x.class_id))}</span><span class="u" style="white-space:normal">${absLine(st)}</span></div></div><div class="r2"><div class="m"><span class="t">الخادم المسؤول</span><span class="u" style="white-space:normal">${respName(x)}</span></div></div><div class="r2"><div class="m"><span class="t">آخر افتقاد</span><span class="u" style="white-space:normal">${lf?`${FK[lf.kind]||''} ${fdate(lf.followup_date)}${fwho(lf)} (${FS[lf.status]||''})`:'لسه ما اتفتقدش'}</span></div></div></div>
+  <div class="sact">${ph?`<a href="tel:${ph}">📞 اتصال</a><a target="_blank" rel="noopener" href="${w}">💬 واتساب</a>`:nb({s:x.id,m:MSGP.abs(x)},'أولياء أمور '+x.full_name,undefined,'🔔 إشعار لأولياء الأمور')}<button data-a="fuOpen" data-id="${x.id}">📝 تسجيل افتقاد</button><button data-a="pf" data-id="${x.id}">📄 الملف</button></div>`};
+};
 function vFollow(){
-  if(S.ah===null)return '<div class="card"><div class="empty">جاري التحميل...</div></div>';
-  const H=histInfo(90),th=S.th||3,fu=S.fu||[],lastFu=id=>fu.find(f=>f.servee_id===id);
+  const tools='<button class="ah-b" data-a="bs" data-id="futools">🧰 أدوات المتابعة</button>';
+  if(S.ah===null)return uiHead('الافتقاد',{act:tools})+'<div class="card"><div class="empty">جاري التحميل...</div></div>';
+  const H=histInfo(90),th=S.th||3,fu=S.fu||[];
   const L=S.servees.filter(x=>x.active&&x.class_id&&(!S.f||x.class_id===S.f)).map(x=>({x,st:servStat(x,H)})).filter(o=>o.st.streak>=th).sort((a,b)=>b.st.streak-a.st.streak);
   let form='';
   if(S.fuf){const x=S.servees.find(y=>y.id===S.fuf);if(x)form=fuForm(x)}
-  const rows=L.map(({x,st})=>{const ph=normPhone(x.phone||''),lf=lastFu(x.id);
-    const wa=ph?`<a class="s" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block" href="https://wa.me/20${ph.slice(1)}?text=${encodeURIComponent('أهلاً يا '+x.full_name.split(' ')[0]+'، افتقدناك في الاجتماع. ربنا يباركك ويحفظك. خدمة إعدادي')}">واتساب</a>`:''+nb({s:x.id,m:MSGP.abs(x)},'أولياء أمور '+x.full_name);
-    const tel=ph?`<a class="s" style="text-decoration:none;display:inline-block" href="tel:${ph}">اتصال</a>`:'';
-    return `<div class="row"><div class="who">${av(x,40)}<div>${esc(x.full_name)}<small>${esc(cname(x.class_id))} · ${absLine(st)}</small><small>الخادم المسؤول: ${respName(x)}</small>${lf?`<small>آخر افتقاد: ${FK[lf.kind]||''} ${fdate(lf.followup_date)}${fwho(lf)} (${FS[lf.status]||''})</small>`:'<small>لسه ما اتفتقدش</small>'}</div></div><div class="acts">${tel}${wa}<button class="s on" data-a="fuOpen" data-id="${x.id}">تسجيل</button></div></div>`}).join('');
+  const rows=L.map(({x,st})=>{const ph=normPhone(x.phone||'');
+    const wa=ph?`<a class="ib" target="_blank" rel="noopener" href="${fuWa(x)}" aria-label="واتساب ${esc(x.full_name)}" title="واتساب">💬</a>`:nb({s:x.id,m:MSGP.abs(x)},'أولياء أمور '+x.full_name,undefined,'🔔');
+    const tel=ph?`<a class="ib" href="tel:${ph}" aria-label="اتصال بـ ${esc(x.full_name)}" title="اتصال">📞</a>`:'';
+    return `<div class="r2">${av(x)}<div class="m tap" data-a="bs" data-id="fuRow|${x.id}" role="button" tabindex="0"><span class="t">${esc(x.full_name)}</span><span class="u">${esc(cname(x.class_id))} · غايب ${st.streak} ورا بعض${st.last?' · آخر حضور '+fdate(st.last):''}</span></div><div class="acts">${tel}${wa}<button class="ib on" data-a="fuOpen" data-id="${x.id}" aria-label="تسجيل افتقاد ${esc(x.full_name)}" title="تسجيل افتقاد">📝</button></div></div>`}).join('');
   const recent=fu.filter(f=>S.servees.some(x=>x.id===f.servee_id)).slice(0,30);
-  const pk=S.servees.filter(x=>x.active&&(!S.f||x.class_id===S.f)).sort((p,q)=>(p.full_name||'').localeCompare(q.full_name||'','ar'));
-  const pickCard=`<div class="card"><h2>افتقاد أي مخدوم</h2><small style="display:block;margin-bottom:6px">لو عايز تفتقد حد من غير ما يكون غايب.</small><input type="search" data-sf="fupick" placeholder="ابحث بالاسم..." autocomplete="off" aria-label="بحث"><select id="fupick"><option value="">اختار المخدوم</option>${pk.map(x=>`<option value="${x.id}">${esc(x.full_name)}${x.class_id?' · '+esc(cname(x.class_id)):''}</option>`).join('')}</select><small>نوع الافتقاد</small><select id="fupk">${FKF.map(k=>`<option value="${k}">${FK[k]}</option>`).join('')}</select>${canManage()?`<small>مين اللي قام بالافتقاد</small><select id="fupw">${fuStaff().map(p=>`<option value="${p.id}"${p.id===S.p.id?' selected':''}>${esc(p.full_name||'بدون اسم')}</option>`).join('')}</select>`:`<small>القائم بالافتقاد: ${esc(S.p.full_name||'أنا')}</small>`}<textarea id="fupn" rows="2" placeholder="ملاحظات (اختياري)"></textarea><button class="p" data-a="fuQuick">حفظ الافتقاد</button><button class="s" data-a="fuPick" style="margin-top:8px">فتح نموذج كامل (تاريخ / متابعة)</button></div>`;
-  return form+fuRepCard()+pickCard+sfCard()+tkCard()+`<div class="card"><h2>محتاجين افتقاد (${L.length})</h2><div class="two"><select data-a="filter"><option value="">كل الفصول</option>${opts(S.classes,cLabel,S.f)}</select><select data-a="th">${[2,3,4].map(n=>`<option value="${n}"${th===n?' selected':''}>غياب ${n} مرات ورا بعض</option>`).join('')}</select></div>${rows||'<div class="empty">مفيش حد محتاج افتقاد بالمعيار ده. ✓</div>'}</div>
-  <div class="card"><h2>آخر الافتقادات (${recent.length})</h2>${recent.map(f=>`<div class="row"><div>${esc(sname(f.servee_id))}<small>${FK[f.kind]||esc(f.kind)} · ${fdate(f.followup_date)}${fwho(f)}</small>${f.note?`<small>${esc(f.note)}</small>`:''}</div><div class="acts"><span class="bd">${FS[f.status]||esc(f.status)}</span>${f.status==='open'?`<button class="s" data-a="fuDone" data-id="${f.id}">تم</button>`:''}</div></div>`).join('')||'<div class="empty">لسه مفيش افتقادات متسجلة.</div>'}</div>`;
+  const cl=S.classes.length>1?uiChips([['','كل الفصول']].concat(S.classes.map(c=>[c.id,cLabel(c)])),S.f||'','fuCls'):'';
+  return uiHead('الافتقاد',{n:L.length,nl:'محتاج افتقاد',act:tools})+fuTabs()+form+cl+uiChips([2,3,4].map(n=>[String(n),'غياب '+n+' ورا بعض']),String(th),'fuTh')
+  +`<div class="lst">${rows||'<div class="empty" style="padding:14px">مفيش حد محتاج افتقاد بالمعيار ده. ✓</div>'}</div>
+  <div class="gh">آخر الافتقادات <small>${recent.length}</small></div><div class="lst">${recent.map(f=>`<div class="r2"><div class="m"><span class="t">${esc(sname(f.servee_id))}</span><span class="u">${FK[f.kind]||esc(f.kind)} · ${fdate(f.followup_date)}${fwho(f)}${f.note?' · '+esc(f.note):''}</span></div><div class="acts"><span class="bd">${FS[f.status]||esc(f.status)}</span>${f.status==='open'?`<button class="s" data-a="fuDone" data-id="${f.id}">تم</button>`:''}</div></div>`).join('')||'<div class="empty" style="padding:14px">لسه مفيش افتقادات متسجلة.</div>'}</div>`;
 }
 /* ===== التقرير الأسبوعي: الأسبوع بيبدأ سبت · اجتماع البنين الخميس · اجتماع البنات الأربع ===== */
 const wkStart=d=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+1)%7);return t.toISOString().slice(0,10)};
@@ -1184,6 +1296,33 @@ function servantEvalCard(days,H){
   return `<div class="card"><h2>⭐ تقييم الخدام (${L.length})</h2><p class="empty" style="padding:0 0 6px">التقييم = حضور الخادم (40%) + حضور مخدوميه (40%) + افتقاد الغايبين بتوعه (20%) في آخر ${days} يوم. المتوسط: <b>${avg===null?'—':avg}</b></p>
   ${L.map(o=>`<div class="row"><div>${esc(o.p.full_name||'؟')}<small>حضوره ${o.att===null?'—':o.att+'%'} · حضور مخدوميه ${o.avg===null?'—':o.avg+'%'} (${o.kids}) · افتقد ${o.done} من ${o.need} غايب · افتقاداته ${o.myFu}</small></div><span class="rg ${cl(o.score)}" style="font-size:16px">${o.score===null?'—':o.score}</span></div>`).join('')||'<div class="empty">مفيش بيانات كفاية</div>'}</div>`;
 }
+/* ===== تقرير المواظبة: مين حضر N اجتماعات ورا بعض لحد آخر اجتماع لفصله، مقسّم بالفصول وبالأسماء =====
+   المعتذر مش بيقطع العدّ ومش بيتحسب (زي باقي البرنامج)، والغياب أو عدم التسجيل بيقطعه. */
+function regStreak(x,H){
+  const m=H.byS[x.id]||{},ds=[...(H.datesByC[x.class_id]||[])].sort().reverse();let n=0,last=null;
+  for(const d of ds){const st=m[d];if(st==='present'){n++;if(!last)last=d}else if(st==='excused')continue;else break}
+  return{n,last};
+}
+function regData(){
+  const N=S.regN||4,H=histInfo(90),cls=S.classes.filter(c=>!S.rc||c.id===S.rc).slice().sort(clsSort);
+  return{N,cls:cls.map(c=>{const act=S.servees.filter(x=>x.active&&x.class_id===c.id);
+    const L=act.map(x=>({x,...regStreak(x,H)})).filter(o=>o.n>=N).sort((a,b)=>String(a.x.full_name||'').localeCompare(String(b.x.full_name||''),'ar'));
+    return{c,total:act.length,L,meet:(H.datesByC[c.id]||new Set()).size}})};
+}
+function regText(){
+  const D=regData(),tot=D.cls.reduce((a,o)=>a+o.L.length,0);
+  return `تقرير المواظبة · حضور ${D.N} اجتماعات ورا بعض\n${fdate(today())} · الإجمالي ${tot} مخدوم\n`+D.cls.map(o=>`\n${cLabel(o.c)}: ${o.L.length} من ${o.total}\n`+(o.L.map((r,i)=>`${i+1}. ${r.x.full_name}`).join('\n')||'—')).join('\n')+'\n\nخدمة إعدادي';
+}
+function regCard(){
+  if(S.ah===null)return '<div class="card"><div class="empty">جاري التحميل...</div></div>';
+  const D=regData(),tot=D.cls.reduce((a,o)=>a+o.L.length,0),all=D.cls.reduce((a,o)=>a+o.total,0);
+  return `<div class="card"><h2>⭐ تقرير المواظبة</h2><p class="empty" style="padding:0 0 6px">اللي حضروا آخر ${D.N} اجتماعات لفصلهم ورا بعض (المعتذر مش بيقطع العدّ). آخر 90 يوم.</p>
+  ${uiSet('regN',[[4,'4 ورا بعض'],[6,'6 ورا بعض'],[8,'8 ورا بعض']],D.N)}
+  <div class="sts"><span class="ok">مواظبين ${tot} من ${all}</span><span>${D.cls.length} فصل</span></div>
+  <div class="two"><button class="s on" data-a="regCopy">📋 نسخ التقرير</button><button class="s" data-a="regCsv">⬇️ تصدير Excel</button></div>
+  <a class="s" style="width:100%;justify-content:center;margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(regText())}">💬 إرسال واتساب</a></div>`
+  +D.cls.map(o=>`<div class="gh">${esc(cLabel(o.c))} <small>${o.L.length} من ${o.total}${o.meet<D.N?' · الفصل له '+o.meet+' اجتماعات بس في الفترة':''}</small></div><div class="lst">${o.L.map((r,i)=>`<div class="r2" style="min-height:56px"><b style="min-width:26px;text-align:center;color:var(--mut)">${i+1}</b>${av(r.x,36)}<div class="m"><span class="t">${esc(r.x.full_name)}</span><span class="u">${r.n} اجتماعات ورا بعض${r.last?' · آخر حضور '+fdate(r.last):''}</span></div></div>`).join('')||'<div class="empty" style="padding:14px">مفيش حد في الفصل ده حضر '+D.N+' ورا بعض.</div>'}</div>`).join('')||'<div class="card"><div class="empty">مفيش فصول.</div></div>';
+}
 function weekRepCard(days){
   const W=weekStats(S.ah,S.sa,days,S.mah);
   const hd=`<div class="card"><h2>التقرير الأسبوعي <small>حضور الاجتماع بتاريخ التسجيل</small></h2>`;
@@ -1257,7 +1396,7 @@ function dayCard(){
   return `<div class="card"><h2 style="margin-bottom:8px">يوم · ${fdate(d)}</h2><input type="date" data-a="rday" value="${d}" max="${today()}">${sv}${att}</div>`;
 }
 function vRep(){
-  if(S.ah===null||(isMass()&&(S.mahDays||0)<90))return '<div class="card"><div class="empty">جاري التحميل...</div></div>';
+  if(S.ah===null||(isMass()&&(S.mahDays||0)<90))return uiHead('التقارير')+'<div class="card"><div class="empty">جاري التحميل...</div></div>';
   const days=S.rd||56,H=histInfo(days),cls=S.classes.filter(c=>!S.rc||c.id===S.rc);
   const crow=cls.map(c=>{const act=S.servees.filter(x=>x.active&&x.class_id===c.id),ds=[...(H.datesByC[c.id]||[])].sort();
     const pcts=ds.map(d=>act.length?Math.round(act.filter(x=>(H.byS[x.id]||{})[d]==='present').length*100/act.length):0);
@@ -1271,14 +1410,19 @@ function vRep(){
     const L=attList().map(p=>{const r=S.sa.filter(x=>x.servant_id===p.id&&x.att_date>=d0),pr=r.filter(x=>x.status==='present').length;return{p,pr,ab:r.filter(x=>x.status==='absent').length,ex:r.filter(x=>x.status==='excused').length,n:r.length,pct:pr+r.filter(x=>x.status==='absent').length?Math.round(pr*100/(pr+r.filter(x=>x.status==='absent').length)):null}}).sort((a,b)=>(a.pct??101)-(b.pct??101));
     sv=`<div class="card"><h2>حضور الخدام (${L.length})</h2><button class="s" data-a="exp" data-id="servants" style="margin-bottom:8px">تصدير Excel (CSV)</button>${L.map(o=>`<div class="row"><div>${esc(o.p.full_name||'بدون اسم')}${o.p.role==='secretary'?'<span class="bd">أمين</span>':''}${isAdmin()?badge(o.p.section):''}<small>حاضر ${o.pr} · غايب ${o.ab} · معتذر ${o.ex}</small></div><div style="width:40%;text-align:left">${o.pct===null?'—':o.pct+'%'}${bar(o.pct)}</div></div>`).join('')||'<div class="empty">مفيش خدام.</div>'}</div>`}
   const MS=isMass();
-  return `${MK_TABS()}${dayCard()}<div class="card"><h2>تقارير الحضور</h2><div class="two"><select data-a="rc"><option value="">كل الفصول</option>${opts(S.classes,cLabel,S.rc)}</select><select data-a="rd">${[[28,'آخر 4 أسابيع'],[56,'آخر 8 أسابيع'],[90,'آخر 90 يوم']].map(([n,l])=>`<option value="${n}"${days===n?' selected':''}>${l}</option>`).join('')}</select></div></div>
-  ${MS?massRepCards(days,cls):`${weekRepCard(days)}${canManage()?riskCard(H)+servantEvalCard(days,H):''}<div class="card"><h2>الفصول</h2><button class="s" data-a="exp" data-id="servees" style="margin-bottom:8px">تصدير Excel (CSV)</button>${crow.map(o=>`<div class="row"><div>${esc(cLabel(o.c))}<small>${o.act.length} مخدوم · ${o.ds.length} اجتماع</small></div><div style="width:40%;text-align:left">${o.avg===null?'—':o.avg+'%'}${bar(o.avg)}</div></div>`).join('')||'<div class="empty">مفيش فصول.</div>'}</div>${det}${sv}`}`;
+  /* تبويبات 2×2: اليوم · الأسبوع · الفصول · الخدام (القداس: اليوم · الفصول والخدام) */
+  const TBS=MS?[['day','📅 اليوم'],['cls','🏫 الفصول والخدام']]:[['day','📅 اليوم'],['week','🗓 الأسبوع'],['cls','🏫 الفصول']].concat(canManage()?[['srv','🤝 الخدام']]:[]).concat([['reg','⭐ المواظبة']]);
+  const rt=TBS.some(t=>t[0]===S.rtab)?S.rtab:'day';
+  const filt=uiChips([['','كل الفصول']].concat(S.classes.map(c=>[c.id,cLabel(c)])),S.rc||'','repCls')+uiChips([[28,'آخر 4 أسابيع'],[56,'آخر 8 أسابيع'],[90,'آخر 90 يوم']].map(([n,l])=>[String(n),l]),String(days),'repDays');
+  const clsCard=`<div class="card"><h2>الفصول</h2><button class="s" data-a="exp" data-id="servees" style="margin-bottom:8px">تصدير Excel (CSV)</button>${crow.map(o=>`<div class="row"><div>${esc(cLabel(o.c))}<small>${o.act.length} مخدوم · ${o.ds.length} اجتماع</small></div><div style="width:40%;text-align:left">${o.avg===null?'—':o.avg+'%'}${bar(o.avg)}</div></div>`).join('')||'<div class="empty">مفيش فصول.</div>'}</div>`;
+  const body=rt==='day'?dayCard():MS?filt+massRepCards(days,cls):rt==='week'?filt+weekRepCard(days)+(canManage()?riskCard(H):''):rt==='cls'?filt+clsCard+det:rt==='reg'?uiChips([['','كل الفصول']].concat(S.classes.map(c=>[c.id,cLabel(c)])),S.rc||'','repCls')+regCard():filt+servantEvalCard(days,H)+sv;
+  return uiHead('التقارير',{sub:`<span>${MS?'حضور القداس':'حضور الاجتماع'}${rt!=='day'?' · '+(days===28?'آخر 4 أسابيع':days===56?'آخر 8 أسابيع':'آخر 90 يوم'):''}</span>`})+MK_TABS()+uiTabs(TBS,rt,'repTab',TBS.length>3?'g2':'')+body;
 }
 function dl(name,rows){
   const q=x=>{let t=String(x??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
-const paint=()=>S.p.role==='parent'?(app.innerHTML=head()+vParent()):render();
+const paint=()=>S.p.role==='parent'?(app.innerHTML=head()+vParent()+bsHtml()):render();
 /* فتح صفحة معيّنة من إشعار: #tab=follow */
 const NAV_OK=/^(follow|spec|secatt|rep|notif|home|att|duty|msg|comp|prep|ana|sat)$/;
 function goNav(u){
@@ -1465,7 +1609,7 @@ function ntOpen(b){
 async function loadNotifs(){const r=await sb.from('notifications').select('*').eq('user_id',S.p.id).order('created_at',{ascending:false}).limit(50);S.nt=r.error?[]:(r.data||[])}
 function vNotif(){
   const L=S.nt||[],n=unread(),dt=x=>new Date(x).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'});
-  return pushCard()+`<div class="card"><button class="s" data-a="diag">🩺 فحص الإشعارات واختبارها</button> <button class="s" data-a="outAll">تسجيل الخروج من كل الأجهزة</button></div><div class="card"><h2>الإشعارات${n?' ('+n+' جديد)':''}</h2>${n?'<button class="s" data-a="readAll" style="margin-bottom:8px">تحديد الكل كمقروء</button>':''}${L.map(x=>`<div class="row" style="${x.is_read?'':'background:#fff8e6;border-radius:8px;padding:10px'}"><div><b>${esc(x.title)}</b>${x.body?`<small style="white-space:pre-wrap">${esc(x.body)}</small>`:''}<small>${dt(x.created_at)}</small></div><div class="acts">${x.is_read?'':`<button class="s" data-a="readN" data-id="${x.id}">تم</button>`}${isMsgN(x)?`<button class="s${S.rpn===x.id?' on':''}" data-a="replyOpen" data-id="${x.id}">رد</button>`:''}</div>${S.rpn===x.id?`<div style="flex-basis:100%"><textarea id="rp_b" rows="3" maxlength="500" data-a="rpdraft" placeholder="اكتب ردك...">${esc(S.rpd||'')}</textarea><button class="p" data-a="replySend" data-id="${x.id}">إرسال الرد</button></div>`:''}</div>`).join('')||'<div class="empty">مفيش إشعارات.</div>'}</div>`;
+  return pushCard()+`<div class="card"><button class="s" data-a="diag">🩺 فحص الإشعارات واختبارها</button></div><div class="card"><h2>الإشعارات${n?' ('+n+' جديد)':''}</h2>${n?'<button class="s" data-a="readAll" style="margin-bottom:8px">تحديد الكل كمقروء</button>':''}${L.map(x=>`<div class="row" style="${x.is_read?'':'background:#fff8e6;border-radius:8px;padding:10px'}"><div><b>${esc(x.title)}</b>${x.body?`<small style="white-space:pre-wrap">${esc(x.body)}</small>`:''}<small>${dt(x.created_at)}</small></div><div class="acts">${x.is_read?'':`<button class="s" data-a="readN" data-id="${x.id}">تم</button>`}${isMsgN(x)?`<button class="s${S.rpn===x.id?' on':''}" data-a="replyOpen" data-id="${x.id}">رد</button>`:''}</div>${S.rpn===x.id?`<div style="flex-basis:100%"><textarea id="rp_b" rows="3" maxlength="500" data-a="rpdraft" placeholder="اكتب ردك...">${esc(S.rpd||'')}</textarea><button class="p" data-a="replySend" data-id="${x.id}">إرسال الرد</button></div>`:''}</div>`).join('')||'<div class="empty">مفيش إشعارات.</div>'}</div><div class="sdel"><button data-a="outAll">⎋ تسجيل الخروج من كل الأجهزة</button><small>بيخرّجك من الموبايلات والكمبيوترات كلها (ومنها الجهاز ده). بيسأل قبل ما ينفّذ.</small></div>`;
 }
 async function loadAnn(){const r=await sb.from('announcements').select('*').order('created_at',{ascending:false}).limit(30);S.an=r.error?[]:(r.data||[]).filter(a=>!secOn()||a.scope==='all'||a.section===S.sec||(a.class_id&&S.classes.some(c=>c.id===a.class_id)));if(r.error)toast('تعذّر تحميل الإعلانات: '+r.error.message)}
 function vAnn(){
@@ -1489,10 +1633,11 @@ async function loadMsg(){
 }
 const isMsgN=x=>{const t=String(x.title||'');return t.startsWith('✉️')||t.startsWith('↩️')};
 function vMsg(){
-  if(S.msgs==null)return '<div class="card"><div class="empty">جاري التحميل...</div></div>';
-  const mgr=canManage(),mb=(S.mbox==='in'||S.mbox==='out'||(S.mbox==='new'&&mgr))?S.mbox:(mgr?'new':'in'),nIn=(S.nt||[]).filter(x=>isMsgN(x)&&!x.is_read).length;
-  const T=(mgr?[['new','✍️ رسالة جديدة']]:[]).concat([['in','📥 وارد'+(nIn?' ('+nIn+')':'')],['out','📤 صادر']]);
-  return `<div class="card"><div class="two">${T.map(([k,n])=>`<button class="s${mb===k?' on':''}" data-a="mbox" data-id="${k}">${n}</button>`).join('')}</div></div>`+(mb==='new'?vMsgNew():mb==='in'?vInbox():vOutbox());
+  const nIn=(S.nt||[]).filter(x=>isMsgN(x)&&!x.is_read).length,hd=uiHead('الرسائل',{n:nIn,nl:'مش مقروءة'});
+  if(S.msgs==null)return hd+'<div class="card"><div class="empty">جاري التحميل...</div></div>';
+  const mgr=canManage(),mb=(S.mbox==='in'||S.mbox==='out'||(S.mbox==='new'&&mgr))?S.mbox:(mgr?'new':'in');
+  const T=(mgr?[['new','✍️ جديدة']]:[]).concat([['in','📥 وارد'+(nIn?' ('+nIn+')':'')],['out','📤 صادر']]);
+  return hd+uiTabs(T,mb,'mbox')+(mb==='new'?vMsgNew():mb==='in'?vInbox():vOutbox());
 }
 function vInbox(){
   const dt=x=>new Date(x).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}),L=(S.nt||[]).filter(isMsgN);
@@ -1524,14 +1669,18 @@ function vSent(){
   const dt=x=>new Date(x).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}),tl=m=>(m.audience==='parents'?'أولياء أمور · ':'خدام · ')+(m.target==='all'?'الكل':m.target==='class'?'فصل '+esc(cname(m.class_id)):m.target==='servee'?'أهل '+esc(sname(m.servee_id)):m.target==='one'?'ولي أمر معيّن':'مختارين');
   return `<div class="card"><h2>رسائلي المبعوتة (${S.msgs.length})</h2>${S.msgs.map(m=>`<div class="row" style="flex-wrap:wrap"><div style="flex:1;min-width:0">${esc(m.title)}<small>${tl(m)} · وصل ${m.sent_count} · ${dt(m.created_at)}</small><small style="white-space:pre-wrap">${esc(m.body)}</small></div><button class="s" data-a="msgOpen" data-id="${m.id}">${S.msgOpen===m.id?'إخفاء':'مين قرا؟'}</button>${S.msgOpen===m.id?`<div style="flex-basis:100%;padding-top:8px">${(S.msgSt||[]).map(r=>`<small>${r.is_read?'✅':'⏳'} ${esc(r.full_name||'؟')}</small>`).join('')||'<small>مفيش بيانات.</small>'}</div>`:''}</div>`).join('')||'<div class="empty">لسه ما بعتش رسائل.</div>'}</div>`;
 }
+/* ===== الإعدادات: كروت القوالب بنفس النظام ===== */
 function vSet(){
-  if(S.tpl==null)return '<div class="card"><div class="empty">جاري التحميل...</div></div>';
-  const cards=S.tpl.map(t=>`<div class="card"><h2>${esc(t.label)}</h2><small>${esc(t.hint||'')}</small>
-  ${t.key.startsWith('bday')?`<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="tp_en_${t.key}"${t.enabled?' checked':''}> مفعّلة (بتتبعت تلقائي)</label>`:''}
-  <input id="tp_t_${t.key}" maxlength="80" value="${esc(t.title)}"><textarea id="tp_b_${t.key}" rows="5" maxlength="1000">${esc(t.body)}</textarea>
+  const hd=uiHead('الإعدادات',{act:'<button class="ah-b" data-a="diag" aria-label="فحص الإشعارات">🩺 فحص</button>'});
+  if(S.tpl==null)return hd+'<div class="card"><div class="empty">جاري التحميل...</div></div>';
+  const cards=S.tpl.map(t=>`<div class="card tplc"><div class="r2" style="padding:0;border:0;min-height:56px"><div class="m"><span class="t">${esc(t.label)}</span>${t.hint?`<span class="u" style="white-space:normal">${esc(t.hint)}</span>`:''}</div></div>
+  ${t.key.startsWith('bday')?`<label class="tgl"><input type="checkbox" id="tp_en_${t.key}"${t.enabled?' checked':''}> مفعّلة (بتتبعت تلقائي)</label>`:''}
+  <input id="tp_t_${t.key}" maxlength="80" value="${esc(t.title)}" aria-label="العنوان"><textarea id="tp_b_${t.key}" rows="5" maxlength="1000" aria-label="النص">${esc(t.body)}</textarea>
   <div class="empty" id="tp_pv_${t.key}" style="white-space:pre-wrap;text-align:right"></div>
-  <button class="p" data-a="tplSave" data-id="${t.key}">حفظ</button> <button class="s" data-a="tplPrev" data-id="${t.key}">معاينة</button> <button class="s" data-a="tplReset" data-id="${t.key}">رجّع الافتراضي</button></div>`).join('');
-  return pushCard()+`<div class="card"><h2>الإشعارات</h2><button class="s" data-a="diag">🩺 فحص الإشعارات واختبارها</button><p class="empty">فعّل الإشعارات على جهازك من الكارت اللي فوق. الرسايل التلقائية تحت جاهزة، وبتتبدّل فيها {name} بأول اسمين من اسم المستلم، وتقدر تعدّل نصها.</p></div>`+cards;
+  <button class="b48 pri" data-a="tplSave" data-id="${t.key}">حفظ</button><div class="two"><button class="s" data-a="tplPrev" data-id="${t.key}">👁 معاينة</button><button class="s" data-a="tplReset" data-id="${t.key}">↺ رجّع الافتراضي</button></div></div>`).join('');
+  const SCP=[['class','👤 فصلها بس','الخادم يسجّل حضور الفصل المربوط بيه بس'],['section','👥 كل فصول قسمها','الخادم يسجّل في أي فصل في قسمه (بنين أو بنات). ده الوضع الحالي'],['all','🏫 أي فصل في الخدمة','الخادم يختار أي فصل، مفيد لما يكون فيه عجز في الخدام']];
+  const scope=`<div class="card"><h2>صلاحية تسجيل الحضور للخدام</h2><small style="display:block;margin-bottom:8px">الخادم بيختار الفصل من شرائح الفصول في شاشة الحضور. الحضور بيتسجّل على فصل المخدوم مش فصل الخادم.</small>${S.setErr?`<p class="err">الإعداد ده محتاج ملف 50_attendance_scope.sql يتشغّل على Supabase الأول.</p>`:''}<div class="sact">${SCP.map(([k,n,d])=>`<button class="${S.attScope===k?'on':''}" data-a="attScope" data-id="${k}" aria-pressed="${S.attScope===k}"${S.setErr?' disabled':''}><span style="flex:1">${n}<small style="display:block;font-weight:400;color:var(--mut)">${d}</small></span>${S.attScope===k?'✓':''}</button>`).join('')}</div></div>`;
+  return hd+scope+pushCard()+`<div class="card"><h2>الإشعارات</h2><button class="s" data-a="diag">🩺 فحص الإشعارات واختبارها</button><p class="empty">فعّل الإشعارات على جهازك من الكارت اللي فوق. الرسايل التلقائية تحت جاهزة، وبتتبدّل فيها {name} بأول اسمين من اسم المستلم، وتقدر تعدّل نصها.</p></div>`+`<div class="gh">الرسايل التلقائية <small>${S.tpl.length}</small></div>`+cards;
 }
 const PST_ROLE={servant:'خادم',parent:'ولي أمر',secretary:'أمين خدمة'};const pstRole=x=>x.self_servee_id?'مخدوم':(PST_ROLE[x.role]||'');
 const pstState=x=>x.subs===0?'off':((x.sent_30===0&&x.failed_30>0)?'warn':'on');
@@ -1558,22 +1707,28 @@ async function loadComp(){
   S.cmp=c.error?[]:(c.data||[]);S.pr=fSv(p.error?[]:(p.data||[]));
 }
 const PV=[1,2,3,5,10,-1,-2,-5];
+/* ===== المسابقات: شرائح المسابقات · لوحة الشرف صفوف · النقاط في «أدوات» · مسابقة جديدة من زر عائم ===== */
+function compCur(){const td=today(),cs=S.cmp.filter(c=>!c.class_id||S.classes.some(x=>x.id===c.class_id)),act=cs.filter(c=>!c.ends_on||c.ends_on>=td);return{td,cs,cur:cs.find(c=>c.id===S.pc)||act[0]||cs[0]||null}}
+BS.compNew=()=>{if(!canManage())return null;const td=today();return{t:'مسابقة جديدة',h:`<div class="card"><input id="mt" placeholder="اسم المسابقة (مثال: مسابقة الحفظ)" aria-label="اسم المسابقة"><select id="mc" aria-label="الفصل"><option value="">اختار الفصل</option>${opts(S.classes,cLabel)}</select><div class="two"><input id="ms" type="date" value="${td}" aria-label="تبدأ"><input id="me" type="date" aria-label="تنتهي"></div><button class="p" data-a="compAdd">إضافة المسابقة</button></div>`}};
+BS.compTools=()=>{
+  if(S.cmp===null)return null;const{cur}=compCur();if(!cur)return null;const mg=canManage();
+  const cand=S.servees.filter(x=>x.active&&(!cur.class_id||x.class_id===cur.class_id)),rows=(S.pr||[]).filter(x=>x.competition_id===cur.id);
+  return{t:'أدوات · '+cur.title,h:`<div class="card"><h2>إعطاء نقاط</h2><input type="search" data-sf="pcs" placeholder="ابحث بالاسم..." autocomplete="off" aria-label="بحث"><select id="pcs" aria-label="المخدوم"><option value="">اختار المخدوم</option>${opts(cand,x=>x.full_name)}</select><div class="two"><select id="pv" aria-label="النقاط">${PV.map(n=>`<option value="${n}">${n>0?'+':''}${n}</option>`).join('')}</select><input id="pr" placeholder="السبب (اختياري)" aria-label="السبب"></div><button class="p" data-a="givePts">تسجيل النقاط</button></div>
+  <div class="gh">آخر النقاط <small>${Math.min(20,rows.length)}</small></div><div class="lst">${rows.slice(0,20).map(x=>`<div class="r2"><div class="m"><span class="t">${esc(sname(x.servee_id))}</span><span class="u">${x.reason?esc(x.reason)+' · ':''}${new Date(x.created_at).toLocaleDateString('ar-EG')}${mg&&pname(x.given_by)!=='؟'?' · '+esc(pname(x.given_by)):''}</span></div><b style="color:${x.points>0?'#1b7a43':'var(--red)'}">${x.points>0?'+':''}${x.points}</b>${mg?`<button class="s d" data-a="ptDel" data-id="${x.id}">حذف</button>`:''}</div>`).join('')||'<div class="empty" style="padding:14px">مفيش نقاط لسه.</div>'}</div>
+  ${isAdmin()||(isSec()&&cur.class_id)?`<div class="sdel"><button data-a="compDel" data-id="${cur.id}">🗑 حذف مسابقة «${esc(cur.title)}»</button><small>بيمسح المسابقة ونقاطها، وبيطلب تأكيد.</small></div>`:''}`};
+};
 function vComp(){
-  if(S.cmp===null)return '<div class="card"><div class="empty">جاري التحميل...</div></div>';
-  const td=today(),cs=S.cmp.filter(c=>!c.class_id||S.classes.some(x=>x.id===c.class_id)),act=cs.filter(c=>!c.ends_on||c.ends_on>=td);
-  const cur=cs.find(c=>c.id===S.pc)||act[0]||cs[0]||null,mg=canManage();
-  const cand=cur?S.servees.filter(x=>x.active&&(!cur.class_id||x.class_id===cur.class_id)):[];
+  if(S.cmp===null)return uiHead('المسابقات')+'<div class="card"><div class="empty">جاري التحميل...</div></div>';
+  const{td,cs,cur}=compCur(),mg=canManage();
   const rows=cur?(S.pr||[]).filter(x=>x.competition_id===cur.id):[];
   const sum={};rows.forEach(x=>sum[x.servee_id]=(sum[x.servee_id]||0)+x.points);
   const top=Object.entries(sum).map(([id,n])=>({id,n})).filter(o=>S.servees.some(x=>x.id===o.id)).sort((a,b)=>b.n-a.n).slice(0,10);
-  const medal=['🥇','🥈','🥉'];
-  const create=mg?`<div class="card"><h2>مسابقة جديدة</h2><input id="mt" placeholder="اسم المسابقة (مثال: مسابقة الحفظ)"><select id="mc"><option value="">اختار الفصل</option>${opts(S.classes,cLabel)}</select><div class="two"><input id="ms" type="date" value="${td}" aria-label="تبدأ"><input id="me" type="date" aria-label="تنتهي"></div><button class="p" data-a="compAdd">إضافة المسابقة</button></div>`:'';
-  const sel=`<select data-a="pc">${cs.map(c=>`<option value="${c.id}"${cur&&c.id===cur.id?' selected':''}>${esc(c.title)}${c.class_id?' · '+esc(cname(c.class_id)):''}${c.ends_on&&c.ends_on<td?' (انتهت)':''}</option>`).join('')}</select>`;
-  if(!cs.length)return create+'<div class="card"><h2>المسابقات</h2><div class="empty">لسه مفيش مسابقات.'+(mg?'':' كلّم الأمين يضيف مسابقة.')+'</div></div>';
-  return create+`<div class="card"><h2>إعطاء نقاط</h2>${sel}<input type="search" data-sf="pcs" placeholder="ابحث بالاسم..." autocomplete="off" aria-label="بحث"><select id="pcs"><option value="">اختار المخدوم</option>${opts(cand,x=>x.full_name)}</select><div class="two"><select id="pv">${PV.map(n=>`<option value="${n}">${n>0?'+':''}${n}</option>`).join('')}</select><input id="pr" placeholder="السبب (اختياري)"></div><button class="p" data-a="givePts">تسجيل النقاط</button></div>
-  <div class="card"><h2>لوحة الشرف${cur?' · '+esc(cur.title):''}</h2>${top.map((o,i)=>`<div class="row"><div>${medal[i]||(i+1)+'.'} ${esc(sname(o.id))}</div><b>${o.n}</b></div>`).join('')||'<div class="empty">لسه مفيش نقاط في المسابقة دي.</div>'}</div>
-  <div class="card"><h2>آخر النقاط</h2>${rows.slice(0,20).map(x=>`<div class="row"><div>${esc(sname(x.servee_id))}<small>${x.reason?esc(x.reason)+' · ':''}${new Date(x.created_at).toLocaleDateString('ar-EG')}${mg&&pname(x.given_by)!=='؟'?' · '+esc(pname(x.given_by)):''}</small></div><div class="acts"><b style="color:${x.points>0?'#1b7a43':'var(--red)'}">${x.points>0?'+':''}${x.points}</b>${canManage()?`<button class="s d" data-a="ptDel" data-id="${x.id}">حذف</button>`:''}</div></div>`).join('')||'<div class="empty">مفيش نقاط لسه.</div>'}</div>
-  ${cur&&(isAdmin()||(isSec()&&cur.class_id))?`<div class="card"><button class="s d" data-a="compDel" data-id="${cur.id}">حذف مسابقة «${esc(cur.title)}»</button></div>`:''}`;
+  const medal=['🥇','🥈','🥉'],fab=mg?uiFab('bs','مسابقة جديدة','compNew'):'';
+  const hd=uiHead('المسابقات',{n:cs.length,nl:'مسابقة',act:cur?'<button class="ah-b" data-a="bs" data-id="compTools">🧰 أدوات</button>':''});
+  if(!cs.length)return hd+'<div class="card"><div class="empty">لسه مفيش مسابقات.'+(mg?' اضغط ＋ وضيف أول مسابقة.':' كلّم الأمين يضيف مسابقة.')+'</div></div>'+fab;
+  const sv=x=>S.servees.find(y=>y.id===x);
+  return hd+uiChips(cs.map(c=>[c.id,c.title+(c.class_id?' · '+cname(c.class_id):'')+(c.ends_on&&c.ends_on<td?' (انتهت)':'')]),cur&&cur.id,'compSel')
+  +`<div class="gh">🏆 لوحة الشرف${cur?' · '+esc(cur.title):''} <small>${top.length}</small></div><div class="lst">${top.map((o,i)=>{const x=sv(o.id);return `<div class="r2"><span style="font-size:22px;min-width:30px;text-align:center">${medal[i]||(i+1)}</span>${x?av(x):''}<div class="m"><span class="t">${esc(sname(o.id))}</span><span class="u">${x?esc(cname(x.class_id)):''}</span></div><b style="font-size:18px">${o.n}</b></div>`}).join('')||'<div class="empty" style="padding:14px">لسه مفيش نقاط في المسابقة دي. افتح «🧰 أدوات» وسجّل نقاط.</div>'}</div>`+fab;
 }
 function vCards(){
   const L=S.cards.map(id=>S.servees.find(x=>x.id===id)).filter(Boolean);
@@ -1661,7 +1816,7 @@ function credCard(){
   ${c.warning?`<p class="err">${esc(c.warning)}</p>`:''}<p class="empty">الباسورد مش هيظهر تاني بعد ما تقفل الكارت، ابعته دلوقتي.</p>${wa}<button class="s" data-a="dismiss">تم</button></div>`;
 }
 function vAdd(){
-  return credCard()+`<div class="card"><h2>إضافة مستخدم</h2><input id="un" placeholder="الاسم (ثنائي على الأقل للخدام والأمناء)"><input id="up" type="tel" inputmode="tel" placeholder="رقم التليفون (هو اسم الدخول)" dir="ltr">
+  return accTabs()+credCard()+`<div class="card"><h2>إضافة مستخدم</h2><input id="un" placeholder="الاسم (ثنائي على الأقل للخدام والأمناء)"><input id="up" type="tel" inputmode="tel" placeholder="رقم التليفون (هو اسم الدخول)" dir="ltr">
   <select id="ur" data-a="newrole">${Object.entries(ROLES).filter(([k])=>isAdmin()||k==='servant'||k==='parent').map(([k,n])=>`<option value="${k}"${k==='servant'?' selected':''}>${n}</option>`).join('')}</select>
   <div id="usc" style="display:none"><select id="usec"><option value="">اختار قسم أمين الخدمة</option><option value="boys"${S.sec==='boys'?' selected':''}>بنين</option><option value="girls"${S.sec==='girls'?' selected':''}>بنات</option></select></div>
   <div id="uc"><select id="ucl"><option value="">اختار فصل الخادم</option>${opts(S.classes,cLabel)}</select></div>
@@ -1680,7 +1835,7 @@ function vInv(){
   const adm=isAdmin(),now=Date.now();
   const act=(S.inv||[]).filter(i=>!i.revoked&&i.uses<i.max_uses&&new Date(i.expires_at).getTime()>now);
   const lbl=i=>i.role==='secretary'?'أمين خدمة '+(SEC[i.section]||''):i.role==='parent'?'ولي أمر · '+sname(i.servee_id):'خادم · '+cname(i.class_id);
-  return invLinkCard()+`<div class="card"><h2>${adm?'دعوة جديدة':'دعوة خدام'}</h2>
+  return accTabs()+invLinkCard()+`<div class="card"><h2>${adm?'دعوة جديدة':'دعوة خدام'}</h2>
   ${adm?`<select id="ir" data-a="invrole"><option value="secretary">أمين خدمة</option><option value="servant">خادم</option></select>
   <div id="isec"><select id="is"><option value="">اختار القسم</option><option value="boys"${S.sec==='boys'?' selected':''}>بنين</option><option value="girls"${S.sec==='girls'?' selected':''}>بنات</option></select></div>`:''}
   <div id="icl" ${adm?'style="display:none"':''}><select id="ic"><option value="">اختار الفصل</option>${opts(S.classes,cLabel)}</select></div>
@@ -1711,10 +1866,25 @@ async function mkInv(){
     :`أهلاً 👋\nدعوة للانضمام كخادم في ${title.replace('دعوة خدام · ','فصل ')} في تطبيق خدمة إعدادي.\nافتح اللينك واكتب بياناتك واختار باسورد، وبعدها استنى موافقة أمين الخدمة:\n${url}\nاللينك صالح 7 أيام.`;
   S.invLink={url,title,msg};await load();render();
 }
+/* ===== المستخدمين: صف لكل حساب · كل الأوامر في شيت ورا زر واحد · شرائح فلترة بالدور ===== */
+const accTabs=()=>{const L=[['people','👥 الحسابات'],['add','＋ جديد'],['inv','💬 الدعوات']].filter(([k])=>!S._T||S._T.has(k));return L.length>1?uiTabs(L,S.tab,'tab'):''};
+const pplVisible=()=>S.profiles.filter(p=>isAdmin()||(p.id!==S.p.id&&(p.role==='servant'||p.role==='parent')));
+const pplPend=p=>p.pending&&!p.active;
+BS.usr=id=>{
+  const p=S.profiles.find(x=>x.id===id);if(!p||!pplVisible().some(x=>x.id===id))return null;
+  const canDel=p.id!==S.p.id&&((isAdmin()&&p.role!=='admin')||(isSec()&&(p.role==='servant'||p.role==='parent')));
+  return{t:p.full_name||'بدون اسم',h:`<div class="lst"><div class="r2"><div class="m"><span class="t">${esc(ROLES[p.role]||p.role)}${p.role==='secretary'?badge(p.section):''}${pplPend(p)?'<span class="bd" style="background:#fde9b8">مستني موافقة</span>':p.active?'':'<span class="bd" style="background:#f3d6d2">موقوف</span>'}</span>${p.phone?`<span class="u" dir="ltr" style="text-align:right">${esc(p.phone)}</span>`:''}${p.invited_by&&pname(p.invited_by)!=='؟'?`<span class="u">اتدعى بلينك من: ${esc(pname(p.invited_by))}</span>`:''}</div></div></div>
+  ${isAdmin()?`<div class="card"><h2>الدور</h2><select id="rl_r" aria-label="الدور">${Object.entries(ROLES).map(([k,n])=>`<option value="${k}"${p.role===k?' selected':''}>${n}</option>`).join('')}</select><small>القسم (لو أمين خدمة)</small><select id="rl_s" aria-label="القسم"><option value="">—</option><option value="boys"${p.section==='boys'?' selected':''}>بنين</option><option value="girls"${p.section==='girls'?' selected':''}>بنات</option></select>${!S.cs.some(x=>x.servant_id===p.id)?`<small>الفصل (لو خادم، اختياري وتقدر تربطه بعدين)</small><select id="rl_c" aria-label="الفصل"><option value="">بعدين</option>${opts(S.classes,cLabel)}</select>`:''}<button class="s" data-a="roleGo" data-id="${p.id}" style="width:100%">حفظ الدور</button></div>`:''}
+  <div class="sact"><button data-a="renameUser" data-id="${p.id}">✏️ تغيير الاسم</button><button data-a="resetPw" data-id="${p.id}">🔑 باسورد مؤقت جديد</button>${p.id!==S.p.id?`<button class="${pplPend(p)?'on':''}" data-a="togUser" data-id="${p.id}">${pplPend(p)?'✅ موافقة':(p.active?'⏸ إيقاف الحساب':'▶️ تفعيل الحساب')}</button>`:''}</div>
+  ${canDel?`<div class="sdel"><button data-a="delUser" data-id="${p.id}">🗑 حذف الحساب نهائي</button><small>هيطلب منك تأكيد وكتابة الاسم. لو عايز تحتفظ بيه استخدم «إيقاف».</small></div>`:''}`};
+};
 function vPeople(){
-  const sv=S.profiles.filter(p=>p.role==='servant'||p.role==='secretary'),pr=S.profiles.filter(p=>p.role==='parent');
-  return credCard()+`<div class="card"><h2>المستخدمين (${S.profiles.length})</h2><p class="empty">الحسابات الجديدة بتتعمل من تبويب "مستخدم جديد". هنا تعمل باسورد مؤقت جديد أو توقّف الحساب${isAdmin()?' أو تغيّر الدور':''}.</p>
-  ${S.profiles.filter(p=>isAdmin()||(p.id!==S.p.id&&(p.role==='servant'||p.role==='parent'))).map(p=>`<div class="row ${p.active?'':'off'}"><div>${esc(p.full_name||'بدون اسم')}${p.role==='secretary'?badge(p.section):''}${p.pending&&!p.active?'<span class="bd" style="background:#fde9b8">مستني موافقة</span>':''}${p.phone?`<small dir="ltr" style="text-align:right">${esc(p.phone)}</small>`:''}${p.invited_by&&pname(p.invited_by)!=='؟'?`<small>اتدعى بلينك من: ${esc(pname(p.invited_by))}</small>`:''}${isSec()?`<small>${esc(ROLES[p.role]||'')}</small>`:''}</div><div class="acts"><button class="s" data-a="renameUser" data-id="${p.id}">الاسم</button><button class="s" data-a="resetPw" data-id="${p.id}">باسورد جديد</button>${p.id!==S.p.id?`<button class="s${p.pending&&!p.active?' on':''}" data-a="togUser" data-id="${p.id}">${p.pending&&!p.active?'موافقة':(p.active?'إيقاف':'تفعيل')}</button>${(isAdmin()&&p.role!=='admin')||(isSec()&&(p.role==='servant'||p.role==='parent'))?`<button class="s d" data-a="delUser" data-id="${p.id}">حذف</button>`:''}`:''}${isAdmin()?`<select data-a="role" data-id="${p.id}" style="margin:0;width:auto">${Object.entries(ROLES).map(([k,n])=>`<option value="${k}"${p.role===k?' selected':''}>${n}</option>`).join('')}</select>`:''}</div></div>`).join('')}</div>
+  const sv=S.profiles.filter(p=>p.role==='servant'||p.role==='secretary'),pr=S.profiles.filter(p=>p.role==='parent'),all=pplVisible();
+  const F=[['','الكل'],['admin','أدمن'],['secretary','أمناء'],['servant','خدام'],['parent','أولياء أمور'],['pending','مستنيين موافقة']].map(([k,n])=>[k,n,k===''?all.length:k==='pending'?all.filter(pplPend).length:all.filter(p=>p.role===k).length]).filter(x=>x[0]===''||x[2]);
+  const f=F.some(x=>x[0]===S.pfr)?S.pfr:'',L=all.filter(p=>!f||(f==='pending'?pplPend(p):p.role===f));
+  const row=p=>`<div class="r2 ${p.active||pplPend(p)?'':'off'}"><div class="m tap" data-a="bs" data-id="usr|${p.id}" role="button" tabindex="0"><span class="t">${esc(p.full_name||'بدون اسم')}${p.role==='secretary'?badge(p.section):''}${pplPend(p)?'<span class="bd" style="background:#fde9b8">مستني موافقة</span>':p.active?'':'<span class="bd" style="background:#f3d6d2">موقوف</span>'}</span><span class="u">${esc(ROLES[p.role]||p.role)}${p.phone?` · <span dir="ltr">${esc(p.phone)}</span>`:''}</span></div><button class="ib" data-a="bs" data-id="usr|${p.id}" aria-label="أوامر ${esc(p.full_name||'')}" title="الأوامر">⋯</button></div>`;
+  return uiHead('المستخدمين',{n:all.length,nl:'حساب',act:(!S._T||S._T.has('add'))?'<button class="ah-b" data-a="tab" data-id="add">＋ مستخدم</button>':''})+accTabs()+credCard()+uiChips(F,f,'pplRole')
+  +`<p class="empty" style="padding:0 4px 8px;font-size:13px">دوس على أي حساب تلاقي أوامره: الاسم، باسورد مؤقت، إيقاف/تفعيل${isAdmin()?'، الدور':''}، والحذف.</p><div class="lst">${L.map(row).join('')||'<div class="empty" style="padding:14px">مفيش حسابات هنا.</div>'}</div>
   <div class="card"><h2>ربط خادم بفصل</h2><select id="ls">${opts(sv,p=>(p.full_name||'بدون اسم')+(p.role==='secretary'?' (أمين خدمة)':''))}</select><select id="lc">${opts(S.classes,cLabel)}</select><button class="p" data-a="addCS">ربط</button>
   ${S.cs.map(x=>`<div class="row"><div>${esc(pname(x.servant_id))}<small>${esc(cname(x.class_id))}</small></div><button class="s d" data-a="delCS" data-id="${x.class_id}|${x.servant_id}">فك</button></div>`).join('')}</div>
   <div class="card"><h2>ربط ولي أمر بمخدوم</h2><select id="lp">${opts(pr,p=>p.full_name||'بدون اسم')}</select><select id="le">${opts(S.servees,s=>s.full_name)}</select><button class="p" data-a="addPL">ربط</button>
@@ -1726,6 +1896,7 @@ async function run(a,id){
   if(run.lk)return;run.lk=true;
   try{await run0(a,id)}finally{run.lk=false}
 }
+const BS_CLOSE=new Set(['addClass','delClass','delUser','resetPw','addServee','delServee','archServee','restServee','mkServeeAcc']);
 async function run0(a,id){
   let r;
   if(a==='addClass'){if(!v('cn'))return toast('اكتب اسم الفصل');if(isAdmin()&&!v('csec'))return toast('اختار قسم الفصل');r=await sb.from('classes').insert({name:v('cn'),stage:v('cs')||null,section:isSec()?S.p.section:v('csec')})}
@@ -1747,14 +1918,12 @@ async function run0(a,id){
   else if(a==='mergeSv'){if(!canManage())return;const[kid,did]=id.split('|'),k=S.servees.find(x=>x.id===kid),d=S.servees.find(x=>x.id===did);if(!k||!d)return;if(!confirm('دمج الملفين في ملف واحد؟\nهيفضل: '+k.full_name+' ('+cname(k.class_id)+')\nوالملف المكرر ('+cname(d.class_id)+') هيتمسح بعد نقل حضوره وبياناته للباقي. مينفعش يتراجع عنه.'))return;r=await sb.rpc('kh_merge_servees',{p_keep:kid,p_dup:did});if(r.error&&/PGRST202|kh_merge_servees/.test(JSON.stringify(r.error))&&!/FORBIDDEN/.test(r.error.message||''))return toast('محتاج تشغّل ملف 43_servee_dedupe.sql على Supabase');if(r.error&&/FORBIDDEN/.test(r.error.message||''))return toast('مش مسموح لك تدمج الملفين دول')}
   else if(a==='archServee'){const why=prompt('سبب الأرشفة (اختياري: انتقل، سافر، انقطع...)');if(why===null)return;r=await sb.from('servees').update({active:false,archived_at:new Date().toISOString(),archive_reason:why.trim()||null}).eq('id',id)}
   else if(a==='restServee'){r=await sb.from('servees').update({active:true,archived_at:null,archive_reason:null}).eq('id',id)}
-  else if(a==='togServee'){const s=S.servees.find(x=>x.id===id);r=await sb.from('servees').update({active:!s.active}).eq('id',id)}
   else if(a==='togUser'){const u=S.profiles.find(x=>x.id===id);if(!u)return;r=await sb.from('profiles').update(u.pending&&!u.active?{active:true,pending:false}:{active:!u.active}).eq('id',id)}
   else if(a==='delUser'){const u=S.profiles.find(x=>x.id===id);if(!u||id===S.p.id)return;if(!canManage())return;if(!confirm('حذف نهائي للحساب ده؟ هيتمسح دخوله وربطه بالفصول وحضوره. لو عايز تحتفظ بيه استخدم «إيقاف».'))return;const t=prompt('اكتب اسم الحساب للتأكيد:\n'+(u.full_name||''));if(t===null)return;if(nz(t)!==nz(u.full_name||''))return toast('الاسم مش مطابق، اتلغى الحذف');r=await sb.rpc('kh_delete_user',{p_user:id})}
   else if(a==='addCS'){if(!v('ls')||!v('lc'))return toast('اختار الخادم والفصل');r=await sb.from('class_servants').insert({servant_id:v('ls'),class_id:v('lc')})}
   else if(a==='srvAddCS'){const c=document.getElementById('sac_'+id);if(!c||!c.value)return toast('اختار الفصل');r=await sb.from('class_servants').insert({servant_id:id,class_id:c.value})}
   else if(a==='delCS'){const[c,s]=id.split('|');r=await sb.from('class_servants').delete().eq('class_id',c).eq('servant_id',s)}
   else if(a==='addPL'){if(!v('lp')||!v('le'))return toast('اختار ولي الأمر والمخدوم');r=await sb.from('parent_links').insert({parent_id:v('lp'),servee_id:v('le')})}
-  else if(a==='promoteClass'){const f=S.classes.find(x=>x.id===id);if(!f)return;const t=S.classes.filter(x=>x.id!==id&&x.section===f.section);if(!t.length)return toast('مفيش فصل تاني في نفس القسم');const n=prompt('رقّي مخدومين «'+f.name+'» لأنهي فصل؟ اكتب الرقم:\n'+t.map((x,i)=>(i+1)+' - '+x.name).join('\n'));if(n===null)return;const to=t[parseInt(n,10)-1];if(!to)return toast('رقم غير صحيح');if(!confirm('نقل كل مخدومين «'+f.name+'» إلى «'+to.name+'»؟'))return;r=await sb.rpc('kh_promote_class',{p_from:id,p_to:to.id});if(!r.error)toast('تم نقل '+r.data+' مخدوم')}
   else if(a==='delPL'){const[p,s]=id.split('|');r=await sb.from('parent_links').delete().eq('parent_id',p).eq('servee_id',s)}
   else if(a==='addUser'){
     const role=v('ur'),ph=normPhone(v('up'));
@@ -1785,7 +1954,8 @@ async function run0(a,id){
     S.created=x;
   }
   if(r&&!ok(r))return;
-  await load();render();if(S.created)window.scrollTo(0,0);toast(S.created?'تم، الباسورد المؤقت فوق':'تم');
+  if(BS_CLOSE.has(a))S.bs=null;
+  await load();render();if(S.created)window.scrollTo(0,0);if(a==='archServee'&&!S.created)toastUndo('اتأرشف المخدوم.',()=>run0('restServee',id));else toast(S.created?'تم، الباسورد المؤقت فوق':'تم');
 }
 function fuForm(x){
   const fu=S.fu||[];
@@ -1848,6 +2018,8 @@ async function loadMates(cid){
   S.mates[cid]=r.error?[]:(r.data||[]);S.cpar[cid]=q.error?null:(q.data||[]);
 }
 /* ---------- شاشة «فصلي» ---------- */
+BS.mySv=id=>{const x=S.servees.find(y=>y.id===id);if(!x)return null;const st=servStat(x,histInfo(90)),mates=(S.mates[x.class_id]||[]).filter(m=>m.id!==S.p.id);
+  return{t:x.full_name,h:`<div class="card">${respLine(x,mates)}<div class="acts" style="justify-content:flex-start;margin-top:8px">${respBtn(x)}</div></div><h4>تواصل</h4><div class="acts" style="justify-content:flex-start">${qc(x.phone,st.streak>=1?MSG.abs(x):'',{s:x.id,m:st.streak>=1?MSGP.abs(x):''},'أولياء أمور '+x.full_name)}</div><div class="sact" style="margin-top:12px"><button data-a="pf" data-id="${x.id}">📄 الملف</button></div>`}};
 function myPage(which){
   if(!S.classes.length)return '<div class="card"><div class="empty">مفيش فصل مربوط بيك لسه. اطلب من أبونا يربطك بفصل.</div></div>';
   const cid=acid(),c=S.classes.find(x=>x.id===cid)||{},H=histInfo(90),
@@ -1862,14 +2034,14 @@ function myPage(which){
   (par||[]).forEach(r=>{let g=byP.get(r.parent_id);if(!g){g={id:r.parent_id,name:r.name,phone:r.contact_phone||r.phone,kids:[]};byP.set(r.parent_id,g)}const k=L.find(x=>x.id===r.servee_id);if(k)g.kids.push(k.full_name)});
   const linked=new Set((par||[]).map(r=>r.servee_id)),noPar=L.filter(x=>!linked.has(x.id));
   const parCard=`<div class="card"><h2>أولياء الأمور${par?' ('+byP.size+')':''}</h2>${par===null?'<div class="empty">تعذّر تحميل أولياء الأمور.</div>':[...byP.values()].map(g=>`<div class="row"><div>${esc(g.name||'بدون اسم')}<small>ولي أمر: ${g.kids.map(esc).join('، ')}</small><small dir="ltr" style="text-align:right">${esc(g.phone||'')}</small></div><div class="acts">${qc(g.phone,'',{u:g.id},g.name)}</div></div>`).join('')||'<div class="empty">لسه مفيش ولي أمر مربوط بحساب. اطلب من أمين الخدمة يبعتله دعوة.</div>'}${par&&noPar.length?`<p class="empty" style="margin:8px 0 0;padding:0">من غير ولي أمر مربوط (${noPar.length}): ${noPar.map(x=>esc(x.full_name)).join('، ')}</p>`:''}</div>`;
-  const sum=`<div class="card"><h2>فصلي</h2>${S.classes.length>1?`<select data-a="attClass">${opts(S.classes,cLabel,cid)}</select>`:`<b>${esc(cLabel(c))}</b>`}
+  const sum=`<div class="card"><h2>فصلي</h2>${S.classes.length>1?`${uiChips(S.classes.map(c=>[c.id,cLabel(c)]),cid,'attChip')}`:`<b>${esc(cLabel(c))}</b>`}
   <div class="cnt"><span>مخدومين ${L.length}</span>${avg!==null?`<span>متوسط الحضور ${avg}%</span>`:''}<span>${fdate(S.date)}: حاضر ${P} · غايب ${B}</span></div>
   <button class="p" data-a="tab" data-id="att">تسجيل الحضور</button></div>`,sev=`
-  <div class="card"><h2>مخدومين الفصل (${L.length})</h2>${R.map(({x,st})=>`<div class="row"><div class="who">${av(x,40)}<div>${esc(x.full_name)}<small${st.streak>=ABS_TH?' style="color:var(--red)"':''}>${st.pct===null?'لسه مفيش حضور':'حضور '+st.pct+'%'}${st.streak>=1?' · غايب '+st.streak+' ورا بعض':''}</small>${respLine(x,mates)}</div></div><div class="acts">${respBtn(x)}${qc(x.phone,st.streak>=1?MSG.abs(x):'',{s:x.id,m:st.streak>=1?MSGP.abs(x):''},'أولياء أمور '+x.full_name)}<button class="s on" data-a="pf" data-id="${x.id}">الملف</button></div></div>`).join('')||'<div class="empty">مفيش مخدومين في الفصل ده.</div>'}</div>`,rest=`
+  <div class="gh">مخدومين الفصل <small>${L.length}</small></div><div class="lst">${R.map(({x,st})=>`<div class="r2">${av(x)}<div class="m tap" data-a="pf" data-id="${x.id}" role="button" tabindex="0"><span class="t">${esc(x.full_name)}${x.servant_id===S.p.id?'<span class="bd" style="background:#dcefe3">مسئوليتي</span>':''}</span><span class="u"${st.streak>=ABS_TH?' style="color:var(--red)"':''}>${st.pct===null?'لسه مفيش حضور':'حضور '+st.pct+'%'}${st.streak>=1?' · غايب '+st.streak+' ورا بعض':''}</span></div><button class="ib" data-a="bs" data-id="mySv|${x.id}" aria-label="تواصل وأوامر ${esc(x.full_name)}" title="تواصل">⋯</button></div>`).join('')||'<div class="empty" style="padding:14px">مفيش مخدومين في الفصل ده.</div>'}</div>`,rest=`
   ${absCard(absList(cid),10,false)}
   ${bd.length?`<div class="card"><h2>أعياد ميلاد قريبة (${bd.length})</h2>${bd.map(o=>`<div class="row"><div class="who">${av(o.x,36)}<div>${esc(o.x.full_name)}<small>${lbl(o)}</small></div></div><div class="acts">${qc(o.x.phone,MSG.bd(o.x))}</div></div>`).join('')}</div>`:''}
   <div class="card"><h2>زمايلي في الفصل (${mates.length})</h2>${mates.map(m=>`<div class="row"><div>${esc(m.name||'بدون اسم')}<small dir="ltr" style="text-align:right">${esc(m.contact_phone||m.phone||'')}</small></div><div class="acts">${qc(m.contact_phone||m.phone,'',{u:m.id},m.name)}</div></div>`).join('')||'<div class="empty">إنت الخادم الوحيد المربوط بالفصل ده.</div>'}</div>`;
-  const hd=`<div class="card">${S.classes.length>1?`<select data-a="attClass">${opts(S.classes,cLabel,cid)}</select>`:`<b>${esc(cLabel(c))}</b>`}</div>`;
+  const hd=`<div class="card">${S.classes.length>1?`${uiChips(S.classes.map(c=>[c.id,cLabel(c)]),cid,'attChip')}`:`<b>${esc(cLabel(c))}</b>`}</div>`;
   return which==='pr'?hd+parCard:which==='sv'?hd+addSvCard()+sev:sum+rest;
 }
 /* الخادم يربط نفسه بمخدوم في فصله (الخادم المسئول) */
@@ -1893,7 +2065,7 @@ function vMyServees(){return myPage('sv')}
 function vMyParents(){return myPage('pr')}
 /* ---------- ملف المخدوم ---------- */
 async function openProfile(id){
-  S.pf=id;S.pfPar=null;S.fuf=null;render();window.scrollTo(0,0);
+  S.pf=id;S.pfPar=null;S.fuf=null;S.pft='info';render();window.scrollTo(0,0);
   const [r]=await Promise.all([sb.rpc('kh_servee_parents',{p_servee:id}),S.pr===null?loadComp():null,ensureHist(90),ensureMass()]);
   if(S.pf!==id)return;
   S.pfPar=r.error?[]:(r.data||[]);render();
@@ -1917,28 +2089,42 @@ function vProfile(){
     age=x.birth_date?Math.floor((Date.now()-new Date(x.birth_date+'T00:00:00'))/31557600000):null,
     sd=d=>new Date(d+'T00:00:00').toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'}),
     cmpName=id=>(S.cmp||[]).find(c=>c.id===id);
-  return `<main>${parCredCard()}<div class="np" style="margin-bottom:12px"><button class="s" data-a="pfBack">← رجوع</button></div>
+  const st90=st.sessions?st.pct+'%':'—',pt=['info','att','fu','pts'].includes(S.pft)?S.pft:'info';
+  return `<main>${uiHead(esc(x.full_name),{n:st90,nl:'حضور 90 يوم',act:'<!--pf-act--><button class="ah-b" data-a="pfBack" aria-label="رجوع">→ رجوع</button>'})}${parCredCard()}${S.fuf===x.id?fuForm(x):''}${uiTabs([['info','📄 البيانات'],['att','✅ الحضور'],['fu','📞 الافتقاد ('+fu.length+')'],['pts','🏆 النقاط']],pt,'pfTab','g2')}${pt==='info'?`
   <div class="card"><div class="who">${av(x,72)}<div><b style="font-size:19px">${esc(x.full_name)}</b>${badge(x.section)}${x.active?'':'<span class="bd" style="background:#f3d6d2">مؤرشف</span>'}<small>${esc(cname(x.class_id))}</small></div></div>
   ${x.phone?`<div class="acts" style="justify-content:flex-start;margin-top:10px"><span dir="ltr" style="align-self:center">${esc(x.phone)}</span>${qc(x.phone,'')}</div>
   <div class="acts" style="justify-content:flex-start;margin-top:8px">${tpl(x.phone,MSG,x)}</div>`:'<p class="empty">مفيش رقم تليفون للمخدوم.</p>'}
   ${profInfo(x)}
   ${canManage()?`<button class="s" data-a="editServee" data-id="${x.id}" style="margin-top:10px">تعديل البيانات</button>`:''}</div>
-  ${canManage()?(()=>{const sv=svServants(x),gd=S.pl.filter(l=>l.servee_id===x.id).map(l=>S.profiles.find(p=>p.id===l.parent_id)).filter(Boolean),ln=p=>{const ph=p.contact_phone||p.phone;return `<div class="row"><div>${esc(p.full_name||'بدون اسم')}${ph?`<small dir="ltr" style="text-align:right">${esc(ph)}</small>`:''}</div><div class="cnt" style="margin:0">${contactLinks(ph)}</div></div>`};return `<div class="card"><h2>${svAssigned(x)?'الخادم المسئول':'خدام الفصل ('+sv.length+')'}</h2>${sv.map(ln).join('')||'<div class="empty">'+(x.class_id?'مفيش خادم مربوط بفصله.':'المخدوم ملوش فصل.')+'</div>'}${x.class_id?assignSel(x):''}<h2 style="margin-top:14px">ولي الأمر</h2>${gd.map(ln).join('')||'<div class="empty">ولي الأمر مش مسجّل.</div>'}</div>`})():''}
-  ${S.fuf===x.id?fuForm(x):''}
+  ${canManage()?(()=>{const sv=svServants(x),gd=S.pl.filter(l=>l.servee_id===x.id).map(l=>S.profiles.find(p=>p.id===l.parent_id)).filter(Boolean),ln=p=>{const ph=p.contact_phone||p.phone;return `<div class="row"><div>${esc(p.full_name||'بدون اسم')}${ph?`<small dir="ltr" style="text-align:right">${esc(ph)}</small>`:''}</div><div class="cnt" style="margin:0">${contactLinks(ph)}</div></div>`};return `<div class="card"><h2>${svAssigned(x)?'الخادم المسئول':'خدام الفصل ('+sv.length+')'}</h2>${sv.map(ln).join('')||'<div class="empty">'+(x.class_id?'مفيش خادم مربوط بفصله.':'المخدوم ملوش فصل.')+'</div>'}${x.class_id?assignSel(x):''}<h2 style="margin-top:14px">حساب ولي الأمر في التطبيق</h2>${gd.map(ln).join('')||'<div class="empty">مفيش حساب ولي أمر مربوط.</div>'}</div>`})():''}
+
   <div class="card"><h2>البيانات</h2><div class="cnt" style="flex-direction:column;gap:2px">
     <span>الميلاد: ${x.birth_date?esc(x.birth_date)+(age!==null&&age>=0?' · '+age+' سنة':'')+(nb&&nb.days<=30?' · عيد ميلاده '+(nb.days===0?'النهارده':nb.days===1?'بكرة':'بعد '+nb.days+' يوم'):''):'—'}</span>
     <span>العنوان: ${esc(x.address||'—')}</span><span>ملاحظات: ${esc(x.notes||'—')}</span></div></div>
-  <div class="card"><h2>ولي الأمر</h2>${par===null?'<div class="empty">جاري التحميل...</div>':par.map(q=>{const ph=q.contact_phone||q.phone;return `<div class="row" style="align-items:flex-start"><div>${esc(q.name||'بدون اسم')}<small dir="ltr" style="text-align:right">${esc(ph||'')}</small></div><div class="acts">${qc(ph,MSGP.abs(x))}</div></div>${normPhone(ph||'')?`<div class="acts" style="justify-content:flex-start;margin-bottom:6px">${tpl(ph,MSGP,x)}</div>`:''}`}).join('')||'<div class="empty">مفيش ولي أمر مربوط بحساب في التطبيق. اعمل له دعوة من تبويب المخدومين.</div>'}${par&&par.length?`<div class="acts" style="justify-content:flex-start;margin-top:8px">${[['غياب','abs'],['تهنئة بعيد الميلاد','bd'],['تذكير بالاجتماع','rem']].map(([l,k])=>nb({s:x.id,m:MSGP[k](x)},'أولياء أمور '+x.full_name,'','🔔 '+l)).join('')}</div>`:''}</div>
-  <div class="card"><h2>الحضور (آخر 90 يوم)</h2><div class="cnt">${st.sessions?`<span>حاضر ${st.present}</span><span>غايب ${st.absent}</span><span>نسبة الحضور ${st.pct}%</span>`:'<span>لسه مفيش حضور متسجّل</span>'}</div>
+  <div class="card"><h2>ولي الأمر · تواصل ورسايل</h2>${par===null?'<div class="empty">جاري التحميل...</div>':par.map(q=>{const ph=q.contact_phone||q.phone;return `<div class="row" style="align-items:flex-start"><div>${esc(q.name||'بدون اسم')}<small dir="ltr" style="text-align:right">${esc(ph||'')}</small></div><div class="acts">${qc(ph,MSGP.abs(x))}</div></div>${normPhone(ph||'')?`<div class="acts" style="justify-content:flex-start;margin-bottom:6px">${tpl(ph,MSGP,x)}</div>`:''}`}).join('')||'<div class="empty">مفيش ولي أمر مربوط بحساب في التطبيق. اعمل له دعوة من تبويب المخدومين.</div>'}${par&&par.length?`<div class="acts" style="justify-content:flex-start;margin-top:8px">${[['غياب','abs'],['تهنئة بعيد الميلاد','bd'],['تذكير بالاجتماع','rem']].map(([l,k])=>nb({s:x.id,m:MSGP[k](x)},'أولياء أمور '+x.full_name,'','🔔 '+l)).join('')}</div>`:''}</div>
+  `:pt==='att'?`<div class="card"><h2>الحضور (آخر 90 يوم)</h2><div class="cnt">${st.sessions?`<span>حاضر ${st.present}</span><span>غايب ${st.absent}</span><span>نسبة الحضور ${st.pct}%</span>`:'<span>لسه مفيش حضور متسجّل</span>'}</div>
     ${st.sessions?`<div class="cnt"><span${st.streak>=ABS_TH?' style="color:var(--red);font-weight:700"':''}>غياب متتالي: ${st.streak}</span>${st.last?`<span>آخر حضور ${fdate(st.last)}</span>`:''}</div>
     <div class="pfl">${ds.map(d=>`<span class="chip ${m[d]==='present'?'ok':'no'}">${m[d]==='present'?'✓':'✗'} ${sd(d)}</span>`).join('')}</div>`:''}</div>
   ${massProfileCard(x)}
-  <div class="card"><h2>النقاط</h2>${pr===null?'<div class="empty">جاري التحميل...</div>':`<div class="cnt"><span>إجمالي النقاط ${tot}</span></div>${pr.slice(0,6).map(p=>{const c=cmpName(p.competition_id);return `<div class="row"><div>${esc(p.reason||'نقاط')}<small>${c?esc(c.title)+' · ':''}${new Date(p.created_at).toLocaleDateString('ar-EG')}</small></div><b style="color:${p.points>0?'#1b7a43':'var(--red)'}">${p.points>0?'+':''}${p.points}</b></div>`}).join('')||'<div class="empty">لسه مفيش نقاط.</div>'}`}</div>
-  <div class="card"><h2>الافتقاد (${fu.length})</h2><button class="s on" data-a="fuOpen" data-id="${x.id}" style="margin-bottom:8px">تسجيل افتقاد</button>${fu.slice(0,8).map(f=>`<div class="row"><div>${FK[f.kind]||esc(f.kind)} · ${fdate(f.followup_date)}${fwho(f)}<small>${esc(f.note||'')}</small></div><div class="acts"><span class="bd">${FS[f.status]||esc(f.status)}</span>${f.status==='open'?`<button class="s" data-a="fuDone" data-id="${f.id}">تم</button>`:''}</div></div>`).join('')||'<div class="empty">لسه ما اتفتقدش.</div>'}</div></main>`;
+  `:pt==='fu'?`<div class="card"><h2>الافتقاد (${fu.length})</h2><button class="s on" data-a="fuOpen" data-id="${x.id}" style="margin-bottom:8px">تسجيل افتقاد</button>${fu.slice(0,8).map(f=>`<div class="row"><div>${FK[f.kind]||esc(f.kind)} · ${fdate(f.followup_date)}${fwho(f)}<small>${esc(f.note||'')}</small></div><div class="acts"><span class="bd">${FS[f.status]||esc(f.status)}</span>${f.status==='open'?`<button class="s" data-a="fuDone" data-id="${f.id}">تم</button>`:''}</div></div>`).join('')||'<div class="empty">لسه ما اتفتقدش.</div>'}</div>`:`<div class="card"><h2>النقاط</h2>${pr===null?'<div class="empty">جاري التحميل...</div>':`<div class="cnt"><span>إجمالي النقاط ${tot}</span></div>${pr.slice(0,6).map(p=>{const c=cmpName(p.competition_id);return `<div class="row"><div>${esc(p.reason||'نقاط')}<small>${c?esc(c.title)+' · ':''}${new Date(p.created_at).toLocaleDateString('ar-EG')}</small></div><b style="color:${p.points>0?'#1b7a43':'var(--red)'}">${p.points>0?'+':''}${p.points}</b></div>`}).join('')||'<div class="empty">لسه مفيش نقاط.</div>'}`}</div>
+  `}</main>`;
 }
 
+/* زراير بتكتب في القاعدة: بتتقفل لحد ما الطلب يخلص (الضغط المزدوج كان بيعمل نسختين أو بيلغي التسجيل) */
+const ONCE=new Set(['attScope','excGo','promoteGo','roleGo','givePts','saveFu','fuQuick','compAdd','annSend','msgSend','spAdd','dutyAdd','saveServee','saveClass','prepSave','prepEval','replySend','srvSave','mkInv','tplSave','addClass','addCS','addPL','srvAddCS','dutyRe','dutyNudge','mark','mmark','smark','smmark','samark','restAbs','satRest','dutySt','togUser','fuDone','spDone','spReopen']);
+/* لو فيه كلام مكتوب ومش متحفظ، التنقّل بيسأل الأول */
+const LEAVE=new Set(['tab','more','bsX','attChip','prepOpen','pfBack','chip','compSel','mbox','repTab','repCls','repDays','fuCls','fuTh','pplRole','pf','sec','cancelEdit','srvCancel']);
+const leaveOK=()=>!S._dirty||confirm('فيه كلام مكتوب ومش متحفظ. تسيبه وتكمّل؟');
+app.addEventListener('input',e=>{const t=e.target;if(!t||!t.matches)return;if(t.matches('textarea:not([data-a=rpdraft]),input[type=text],input:not([type]),input[type=tel]')&&!t.dataset.sf&&!t.dataset.a&&t.id!=='x_q')S._dirty=true});
 app.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT')return;
+  if(LEAVE.has(b.dataset.a)&&S._dirty){if(!leaveOK()){e.preventDefault();e.stopImmediatePropagation();return}S._dirty=false}
+  if(!ONCE.has(b.dataset.a))return onClick(e,b);
+  if(b.dataset.busy){e.preventDefault();return}
+  b.dataset.busy='1';b.setAttribute('aria-busy','true');
+  try{await onClick(e,b)}finally{delete b.dataset.busy;b.removeAttribute('aria-busy')}
+});
+async function onClick(e,b){
   const a=b.dataset.a,id=b.dataset.id;e.preventDefault();
   if(a==='login'){
     const em=toEmail(v('em'));
@@ -1955,32 +2141,57 @@ app.addEventListener('click',async e=>{
     return boot();
   }
   if(a==='mk'){S.mk=id==='mass'?'mass':'meeting';return render()}
+  if(a==='dutyDay'){S.dd=id;return render()}
+  if(a==='promoteGo'){
+    const f=S.classes.find(x=>x.id===id);if(!f)return;const to=S.classes.find(x=>x.id===v('prto')&&x.section===f.section&&x.id!==id);
+    if(!to)return toast('اختار الفصل اللي هيترقّوا له');if(!confirm('نقل كل مخدومين «'+f.name+'» إلى «'+to.name+'»؟'))return;
+    const r=await sb.rpc('kh_promote_class',{p_from:id,p_to:to.id});if(!ok(r))return;S.edc=null;S.bs=null;await load();render();return toast('تم نقل '+r.data+' مخدوم');
+  }
+  if(a==='roleGo'){
+    const u=S.profiles.find(x=>x.id===id);if(!u||!isAdmin())return;const role=v('rl_r'),sec=v('rl_s');
+    if(role===u.role&&(role!=='secretary'||sec===(u.section||'')))return toast('مفيش تغيير');
+    if(id===S.p.id&&role!=='admin'&&!confirm('هتشيل الأدمن من حسابك. متأكد؟'))return;
+    const upd={role};if(role==='secretary'){if(!sec)return toast('اختار قسم أمين الخدمة (بنين أو بنات)');upd.section=sec}
+    const cid=role==='servant'&&!S.cs.some(x=>x.servant_id===id)?(v('rl_c')||null):null;
+    if(!ok(await sb.from('profiles').update(upd).eq('id',id)))return;
+    if(cid&&!ok(await sb.from('class_servants').insert({servant_id:id,class_id:cid})))return;
+    await load();render();return toast('تم تغيير الدور');
+  }
+  if(a==='toToday'){if(S.tab==='secatt'){S.sad=today();return render()}S.date=today();await loadAtt();return render()}
+  if(a==='pfTab'){S.pft=id;return render()}
+  if(a==='attScope'){
+    if(!isAdmin()||!['class','section','all'].includes(id)||S.attScope===id)return;
+    const L={class:'فصلها بس',section:'كل فصول قسمها',all:'أي فصل في الخدمة'};
+    if(!confirm('تغيير صلاحية تسجيل الحضور لكل الخدام إلى: «'+L[id]+'»؟'))return;
+    const r=await sb.from('app_settings').upsert({key:'att_scope',value:id},{onConflict:'key'});if(!ok(r))return;
+    S.attScope=id;render();return toast('اتغيّرت. الخدام هياخدوها أول ما يفتحوا البرنامج');
+  }
+  if(a==='attChip'){S.ac=id;if(['mycls','mypr'].includes(S.tab))await loadMates();return render()}
+  if(a==='chip'){const i=String(id).indexOf('|'),k=id.slice(0,i),val=id.slice(i+1),K={bdc:1,sps:1,spk:1,rd:2,st:1,sfc:1,regN:2};if(!K[k])return;S[k]=K[k]===2?+val:val;if(k==='st')S.lim=50;return render()}
+  if(a==='compSel'){S.pc=id;return render()}
+  if(a==='pplRole'){S.pfr=id;return render()}
+  if(a==='repTab'){S.rtab=id;return render()}
+  if(a==='repCls'){S.rc=id;return render()}
+  if(a==='repDays'){S.rd=+id;return render()}
   if(a==='bdp'){S.bdp=id;return render()}
-  if(a==='mmark'){
-    const[sid,st]=id.split('|'),cur=(S.matt.find(x=>x.servee_id===sid)||{}).status;let note=null;
-    if(st==='excused'&&cur!=='excused'){const why=prompt('سبب الاعتذار؟ (مثلاً: مسافر، مريض، امتحان). سيبه فاضي لو مفيش سبب.','مسافر');if(why===null)return;note=why.trim()||null}
-    const {error}=await sb.rpc('kh_mass_mark',{p_servee:sid,p_date:S.date,p_status:cur===st?'clear':st,p_note:note});
-    if(error)return toast(mErr(error));
-    await loadMassAtt();return render();
+  if(a==='mmark'||a==='mark'){
+    const M=a==='mmark',[sid,st]=id.split('|'),cur=((M?S.matt:S.att).find(x=>x.servee_id===sid)||{}).status;
+    if(st==='excused'&&cur!=='excused'){S.bs={k:'exc',id:(M?'m':'a')+'|'+sid};return render()}
+    return attSet(M,sid,cur===st?'clear':st,null);
+  }
+  if(a==='excGo'){
+    if(!S.bs||S.bs.k!=='exc')return;const[k,sid]=S.bs.id.split('|'),note=id==='_'?v('exc_t'):id;
+    if(id==='_'&&!note)return toast('اكتب السبب أو اختار من فوق');
+    S.bs=null;return attSet(k==='m',sid,'excused',note||null);
   }
   if(a==='scan')return openScan();
-  if(a==='mark'){
-    const[sid,st]=id.split('|'),cur=(S.att.find(x=>x.servee_id===sid)||{}).status;
-    let error;
-    if(st==='excused'&&cur!=='excused'){
-      const why=prompt('سبب الاعتذار؟ (مثلاً: مسافر، مريض، امتحان). سيبه فاضي لو مفيش سبب.','مسافر');
-      if(why===null)return;
-      ({error}=await sb.rpc('kh_mark_excuse',{p_servee:sid,p_date:S.date,p_note:why.trim()||null}));
-    }else ({error}=await sb.rpc('kh_mark',{p_servee:sid,p_date:S.date,p_status:cur===st?'clear':st}));
-    if(error)return toast(rpcErr(error));
-    await loadAtt();return render();
-  }
   if(a==='restAbs'){
     if(!confirm('تسجيل كل اللي لسه ما اتحضروش كغايبين؟'))return;
-    const mm=isMass();let data=0,error=null;
+    const mm=isMass(),had=new Set((mm?S.matt:S.att).map(x=>x.servee_id)),undoIds=(attAll()?attServees('all'):attServees(attAcid())).filter(x=>!had.has(x.id)).map(x=>x.id),dt=S.date;let data=0,error=null;
     for(const c of (attAll()?aCl():[{id:attAcid()}])){const r=await sb.rpc(mm?'kh_mass_mark_rest':'kh_mark_rest',{p_class:c.id,p_date:S.date});if(r.error){error=r.error;break}data+=(+r.data||0)}
     if(error)return toast(mm?mErr(error):rpcErr(error));
-    await loadAtt();render();return toast('اتسجّل غياب '+data+' مخدوم');
+    await loadAtt();render();
+    return toastUndo('اتسجّل غياب '+data+' مخدوم.',async()=>{const now=new Map((mm?S.matt:S.att).map(x=>[x.servee_id,x.status]));const ids=undoIds.filter(i=>now.get(i)==='absent');await Promise.all(ids.map(i=>sb.rpc(mm?'kh_mass_mark':'kh_mark',mm?{p_servee:i,p_date:dt,p_status:'clear',p_note:null}:{p_servee:i,p_date:dt,p_status:'clear'})));await loadAtt();render();toast('اتلغى غياب '+ids.length)});
   }
   if(a==='cards'){S.cards=svFiltered().filter(x=>x.active).map(x=>x.id);return render()}
   if(a==='card'){S.cards=[id];return render()}
@@ -1989,7 +2200,7 @@ app.addEventListener('click',async e=>{
   if(a==='photo'){S.pu=id;S.pk='';return document.getElementById('pf').click()}
   if(a==='sphoto'){S.pu=id;S.pk='p';return document.getElementById('pf').click()}
   if(a==='dismiss'){S.created=null;return render()}
-  if(a==='out'){await KV.clear();await sb.auth.signOut();return login()}
+  if(a==='out'){if(!confirm('تسجيل الخروج من الجهاز ده؟'))return;await KV.clear();await sb.auth.signOut();return login()}
   if(a==='claim'||a==='unclaim'){
     const r=await sb.rpc('kh_servant_claim_servee',{p_servee:id,p_claim:a==='claim'});
     if(r.error){const m=JSON.stringify(r.error);return toast(/TAKEN/.test(m)?'فيه خادم تاني مسئول عن المخدوم ده، اطلب من الأدمن يغيّره':/PGRST202|kh_servant_claim/.test(m)?'محتاج تشغّل ملف 43_servant_claim_servee.sql على Supabase':'مش مسموح لك')}
@@ -2001,13 +2212,16 @@ app.addEventListener('click',async e=>{
   if(a==='mkParents'){await autoParents([id]);await load();return render()}
   if(a==='health')return loadHealth();
   if(a==='clrCache'){await KV.clear();S.ahDays=0;S.mahDays=0;render();return toast('اتمسح الكاش وهيتحمّل من جديد')}
-  if(a==='diag')return diagOpen();
+  if(a==='diag'){if(S.bs){S.bs=null;paint()}return diagOpen()}
+  if(a==='gfStaff'){const p=S.profiles.find(x=>x.id===id);if(!p)return;S.bs=null;if(p.role==='parent'){S.tab='people';S.pfr='parent'}else{S.tab='srv';S.sq=p.full_name||'';S.sfc=''}return render()}
   if(a==='nt')return ntOpen(b);
-  if(a==='more'){S.more=!S.more;return render()}if(a==='moreX'){S.more=false;return render()}if(a==='tab'){S.more=false;S.tab=id;if(id==='audit')await loadAudit();if(['mycls','mypr'].includes(id))await loadMates();if(id==='comp')await loadComp();if(id==='duty')await loadDuty();if(id==='ann')await loadAnn();if(id==='msg')await loadMsg();if(id==='pst')await loadPst();if(id==='set'){S.pushSt=await pushState();await loadTpl()}if(id==='notif'){S.pushSt=await pushState();await loadNotifs()}return render()}
+  if(a==='bsX'){if(S.bs&&S.bs.k==='cls')S.edc=null;S.bs=null;return paint()}
+  if(a==='bs'){const i=String(id||'').indexOf('|');return i<0?bsOpen(id,''):bsOpen(id.slice(0,i),id.slice(i+1))}
+  if(a==='more'){S.more=!S.more;S.bs=null;return render()}if(a==='moreX'){S.more=false;return render()}if(a==='tab'){S.more=false;S.bs=null;S.tab=id;if(id==='audit')await loadAudit();if(['mycls','mypr'].includes(id))await loadMates();if(id==='comp')await loadComp();if(id==='duty')await loadDuty();if(id==='ann')await loadAnn();if(id==='msg')await loadMsg();if(id==='pst')await loadPst();if(id==='set'){S.pushSt=await pushState();await loadTpl()}if(id==='notif'){S.pushSt=await pushState();await loadNotifs()}return render()}
   if(a==='joinGo')return joinGo();
   if(a==='joinhome'){history.replaceState(null,'',location.pathname);return boot()}
   if(a==='mkInv')return mkInv();
-  if(a==='parInv')return mkParInv(id);
+  if(a==='parInv'){S.bs=null;return mkParInv(id)}
   if(a==='fuServee'){
     const k=b.dataset.k,x=S.servees.find(z=>z.id===id);if(!x)return;
     if(b.dataset.busy)return;b.dataset.busy='1';
@@ -2038,8 +2252,8 @@ app.addEventListener('click',async e=>{
   if(a==='copyInv'){try{await navigator.clipboard.writeText(S.invLink.url);toast('اتنسخ')}catch(_){toast('انسخ اللينك يدويًا')}return}
   if(a==='dismissInv'){S.invLink=null;return render()}
   if(a==='revInv'){if(!confirm('إلغاء الدعوة دي؟'))return;const r=await sb.from('invites').update({revoked:true}).eq('id',id);if(!ok(r))return;await load();render();return toast('اتلغت')}
-  if(a==='editServee'){S.pf=null;S.ed=id;S.edc=null;S.tab='servees';render();return window.scrollTo(0,0)}
-  if(a==='editClass'){S.edc=id;S.ed=null;render();return window.scrollTo(0,0)}
+  if(a==='editServee'){S.pf=null;S.bs=null;S.ed=id;S.edc=null;S.tab='servees';render();return window.scrollTo(0,0)}
+  if(a==='editClass'){S.edc=id;S.ed=null;S.bs={k:'cls',id};return render()}
   if(a==='cancelEdit'){S.ed=null;S.edc=null;S.fuf=null;return render()}
   if(a==='saveServee'){
     const sv=S.servees.find(x=>x.id===S.ed);if(!sv)return;if(!v('en'))return toast('اكتب الاسم');
@@ -2058,7 +2272,6 @@ app.addEventListener('click',async e=>{
     const r=await sb.from('classes').update(upd).eq('id',c.id);
     if(!ok(r))return;S.edc=null;await load();render();return toast('تم الحفظ');
   }
-  if(a==='more'){S.lim+=50;document.getElementById('sl').innerHTML=svList();return}
   if(a==='renameUser'){
     const u=S.profiles.find(x=>x.id===id);if(!u)return;
     const n=(prompt('الاسم الجديد',u.full_name||'')||'').trim();if(!n||n===u.full_name)return;
@@ -2073,7 +2286,9 @@ app.addEventListener('click',async e=>{
     for(let i=0;i<m.ok.length;i+=200){const r=await sb.from('servees').insert(m.ok.slice(i,i+200)).select('id');if(!ok(r)){await load();render();return}(r.data||[]).forEach(x=>ids.push(x.id))}
     const n=m.ok.length;S.imp=null;await autoParents(ids);await load();render();return toast('اتضاف '+n+' مخدوم');
   }
-  if(a==='fuPick'){const sid=v('fupick');if(!sid)return toast('اختار المخدوم');S.fuf=sid;render();return window.scrollTo(0,0)}
+  if(a==='fuPick'){const sid=v('fupick');if(!sid)return toast('اختار المخدوم');S.fuf=sid;S.bs=null;render();return window.scrollTo(0,0)}
+  if(a==='fuCls'){S.f=id;S.lim=50;return render()}
+  if(a==='fuTh'){S.th=+id;return render()}
   if(a==='fuQuick'){
     const sid=v('fupick');if(!sid)return toast('اختار المخدوم');
     const r=await sb.from('followups').insert({servee_id:sid,servant_id:(canManage()&&v('fupw'))||S.p.id,kind:v('fupk'),status:'done',note:(document.getElementById('fupn').value||'').trim()||null,followup_date:today()});
@@ -2081,7 +2296,9 @@ app.addEventListener('click',async e=>{
     await loadFu();render();return toast('اتسجّل');
   }
   if(a==='monthPdf'){return monthReport()}
-  if(a==='fuOpen'){S.fuf=id;render();return window.scrollTo(0,0)}
+  if(a==='regCopy'){const t=regText();try{await navigator.clipboard.writeText(t);toast('اتنسخ التقرير')}catch(_){toast('مقدرتش أنسخ، استخدم واتساب أو التصدير')}return}
+  if(a==='regCsv'){const D=regData(),rows=[['الفصل','م','الاسم','اجتماعات ورا بعض','آخر حضور','مواظبين الفصل','إجمالي الفصل']];D.cls.forEach(o=>o.L.forEach((r,i)=>rows.push([cLabel(o.c),i+1,r.x.full_name,r.n,r.last||'',o.L.length,o.total])));if(rows.length===1)return toast('مفيش حد مواظب بالمعيار ده');dl('مواظبة-'+D.N+'-'+today()+'.csv',rows);return}
+  if(a==='fuOpen'){S.fuf=id;S.bs=null;render();return window.scrollTo(0,0)}
   if(a==='saveFu'){
     const r=await sb.from('followups').insert({servee_id:S.fuf,servant_id:(canManage()&&v('fw'))||S.p.id,kind:v('fk'),status:v('fs'),note:document.getElementById('fn').value.trim()||null,followup_date:v('fd')||today()});
     if(!ok(r))return;if(v('fs')==='done')await sb.from('followups').update({status:'done'}).eq('servee_id',S.fuf).eq('status','open').like('note','[تلقائي]%');S.fuf=null;await loadFu();render();return toast('اتسجّل');
@@ -2113,7 +2330,7 @@ app.addEventListener('click',async e=>{
   if(a==='outAll'){if(!confirm('تسجيل الخروج من كل الأجهزة (بما فيها دي)؟'))return;await KV.clear();await sb.auth.signOut({scope:'global'});return location.reload()}
   if(a==='pushOn'){await pushEnable();S.pushSt=await pushState();return paint()}
   if(a==='pushOff'){await pushDisable();S.pushSt=await pushState();return paint()}
-  if(a==='bell'){S.pushSt=await pushState();await loadNotifs();if(S.p.role==='parent')S.pbell=!S.pbell;else S.tab='notif';return paint()}
+  if(a==='bell'){S.bs=null;S.pushSt=await pushState();await loadNotifs();if(S.p.role==='parent')S.pbell=!S.pbell;else S.tab='notif';return paint()}
   if(a==='mbox'){S.mbox=id;S.rpn=null;return render()}
   if(a==='replyOpen'){S.rpn=S.rpn===id?null:id;S.rpd='';return paint()}
   if(a==='replySend'){
@@ -2187,9 +2404,9 @@ app.addEventListener('click',async e=>{
     if(!v('mt'))return toast('اكتب اسم المسابقة');if(!v('mc'))return toast('اختار الفصل');
     if(v('me')&&v('me')<v('ms'))return toast('تاريخ النهاية قبل البداية');
     const r=await sb.from('competitions').insert({title:v('mt'),class_id:v('mc'),starts_on:v('ms')||today(),ends_on:v('me')||null});
-    if(!ok(r))return;await loadComp();render();return toast('اتضافت');
+    if(!ok(r))return;S.bs=null;await loadComp();render();return toast('اتضافت');
   }
-  if(a==='compDel'){const c=S.cmp.find(x=>x.id===id);if(!c||!(isAdmin()||(isSec()&&c.class_id)))return;if(!confirm('حذف المسابقة «'+c.title+'» ونقاطها؟'))return;const r=await sb.from('competitions').delete().eq('id',id);if(!ok(r))return;S.pc='';await loadComp();return render()}
+  if(a==='compDel'){const c=S.cmp.find(x=>x.id===id);if(!c||!(isAdmin()||(isSec()&&c.class_id)))return;if(!confirm('حذف المسابقة «'+c.title+'» ونقاطها؟'))return;const r=await sb.from('competitions').delete().eq('id',id);if(!ok(r))return;S.pc='';S.bs=null;await loadComp();return render()}
   if(a==='givePts'){
     const c=S.cmp.find(x=>x.id===S.pc)||S.cmp.filter(x=>!x.ends_on||x.ends_on>=today())[0]||S.cmp[0];
     if(!c)return;if(!v('pcs'))return toast('اختار المخدوم');
@@ -2201,12 +2418,12 @@ app.addEventListener('click',async e=>{
   if(a==='smmark'){
     const[uid,st]=id.split('|'),cur=(S.sma.find(x=>x.servant_id===uid&&x.att_date===S.date)||{}).status;
     const r=cur===st?await sb.from('servant_mass_attendance').delete().eq('servant_id',uid).eq('att_date',S.date):await sb.from('servant_mass_attendance').upsert({servant_id:uid,att_date:S.date,status:st},{onConflict:'servant_id,att_date'});
-    if(!ok(r))return;await loadExtra();return render();
+    if(!ok(r))return;S.sma=S.sma.filter(x=>!(x.servant_id===uid&&x.att_date===S.date));if(cur!==st)S.sma.push({servant_id:uid,att_date:S.date,status:st});return render();
   }
   if(a==='smark'){
     const[uid,st]=id.split('|'),cur=(S.sa.find(x=>x.servant_id===uid&&x.att_date===S.date)||{}).status;
     const r=cur===st?await sb.from('servant_attendance').delete().eq('servant_id',uid).eq('att_date',S.date):await sb.from('servant_attendance').upsert({servant_id:uid,att_date:S.date,status:st},{onConflict:'servant_id,att_date'});
-    if(!ok(r))return;await loadExtra();return render();
+    if(!ok(r))return;S.sa=S.sa.filter(x=>!(x.servant_id===uid&&x.att_date===S.date));if(cur!==st)S.sa.push({servant_id:uid,att_date:S.date,status:st});return render();
   }
   if(a==='satRest'){
     if(!confirm('تسجيل كل اللي لسه ما اتحضروش كغايبين؟'))return;
@@ -2214,7 +2431,8 @@ app.addEventListener('click',async e=>{
     const rows=attList().filter(p=>!done.has(p.id)).map(p=>({servant_id:p.id,att_date:S.date,status:'absent'}));
     if(!rows.length)return toast('الكل متسجّل');
     const r=await sb.from(mm?'servant_mass_attendance':'servant_attendance').upsert(rows,{onConflict:'servant_id,att_date'});
-    if(!ok(r))return;await loadExtra();render();return toast('اتسجّل غياب '+rows.length+' (خدام وأمناء)');
+    if(!ok(r))return;await loadExtra();render();
+    return toastUndo('اتسجّل غياب '+rows.length+' (خدام وأمناء).',async()=>{const d=await sb.from(mm?'servant_mass_attendance':'servant_attendance').delete().eq('att_date',rows[0].att_date).eq('status','absent').in('servant_id',rows.map(x=>x.servant_id));if(!ok(d))return;await loadExtra();render();toast('اتلغى')});
   }
   if(a==='prepSave'){
     const cid=acid();if(!cid)return;
@@ -2241,7 +2459,7 @@ app.addEventListener('click',async e=>{
     const det=document.getElementById('du_n').value.trim()||null,cl=v('du_c')||null;
     const r=await sb.from('duties').insert(svs.map(sv=>({assigned_to:sv,kind:k,title:t,details:det,class_id:cl,meet_date:d,meet_time:h})));
     if(!ok(r))return;try{localStorage.setItem('khedma_dtime',h)}catch(_){}
-    S.dd=d;await loadDuty();render();return toast(svs.length>1?'اتوزّعت على '+svs.length+' خدام، وبعتنا إشعار لكل واحد':'اتوزّعت، وبعتنا إشعار للخادم');
+    S.dd=d;S.bs=null;await loadDuty();render();return toast(svs.length>1?'اتوزّعت على '+svs.length+' خدام، وبعتنا إشعار لكل واحد':'اتوزّعت، وبعتنا إشعار للخادم');
   }
   if(a==='dutyAll'||a==='dutyNone'){document.querySelectorAll('.duck').forEach(x=>{if(a==='dutyNone'||x.closest('.smlbl').style.display!=='none')x.checked=a==='dutyAll'});const c=document.getElementById('du_cnt');if(c)c.textContent='اختار الخدام ('+document.querySelectorAll('.duck:checked').length+')';return}
   if(a==='dutySt'){
@@ -2266,7 +2484,7 @@ app.addEventListener('click',async e=>{
     return toast(data?'اتبعت تذكير لـ '+data+' خادم':'الكل اتذكّر من أقل من ساعتين');
   }
   if(a==='dutyRefresh'){await loadDuty();render();return toast('اتحدّث')}
-  if(a==='srvEdit'){S.sed=id;S.sso=id;render();return window.scrollTo(0,0)}
+  if(a==='srvEdit'){S.bs=null;S.sed=id;S.sso=id;render();return window.scrollTo(0,0)}
   if(a==='srvCancel'){S.sed=null;return render()}
   if(a==='srvSave'){
     const n=v('xn');if(!n)return toast('اكتب اسم الخادم');
@@ -2280,7 +2498,7 @@ app.addEventListener('click',async e=>{
   if(a==='sec'){
     if(!isAdmin()||S.sec===id)return;
     S.sec=id;try{localStorage.setItem('khedma_sec',id)}catch(_){}
-    S.f='';S.rc='';S.ac=null;S.sfc='';S.ssec='';S.sf='';S.ed=null;S.edc=null;S.sed=null;S.sso=null;S.pf=null;S.pfPar=null;S.fuf=null;S.cards=null;S.lim=50;
+    S.bs=null;S.f='';S.rc='';S.ac=null;S.sfc='';S.ssec='';S.sf='';S.ed=null;S.edc=null;S.sed=null;S.sso=null;S.pf=null;S.pfPar=null;S.fuf=null;S.cards=null;S.lim=50;
     await load();if(S.cmp!==null)await loadComp();if(S.an!==null)await loadAnn();
     render();return toast(id==='boys'?'خدمة بنين':id==='girls'?'خدمة بنات':'الكل: بنين وبنات');
   }
@@ -2302,7 +2520,7 @@ app.addEventListener('click',async e=>{
   if(a==='spAdd'){
     const sid=v('spsv');if(!sid)return toast('اختار المخدوم');
     const r=await sb.from('special_cases').insert({servee_id:sid,kind:v('spkd')||'other',note:v('spn')||null});
-    if(!ok(r))return;await loadSc();render();return toast('اتضافت');
+    if(!ok(r))return;S.bs=null;await loadSc();render();return toast('اتضافت');
   }
   if(a==='spDone'||a==='spReopen'){
     const r=await sb.from('special_cases').update(a==='spDone'?{status:'closed',closed_at:new Date().toISOString()}:{status:'open',closed_at:null}).eq('id',id);
@@ -2317,10 +2535,10 @@ app.addEventListener('click',async e=>{
     S.sa=(S.sa||[]).filter(x=>!(x.servant_id===uid&&x.att_date===d));if(!(cur&&cur.status===st))S.sa.push({servant_id:uid,att_date:d,status:st});
     await loadSecAtt();return render();
   }
-  if(a==='pf')return openProfile(id);
+  if(a==='pf'){S.bs=null;return openProfile(id)}
   if(a==='pfBack'){S.pf=null;S.pfPar=null;S.fuf=null;return render()}
-  run(a,id);
-});
+  return run(a,id);
+}
 app.addEventListener('change',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   if(b.dataset.a==='newrole'){
@@ -2329,14 +2547,11 @@ app.addEventListener('change',async e=>{
     document.getElementById('ue').style.display=b.value==='parent'?'':'none';return;
   }
   if(b.dataset.a==='invrole'){document.getElementById('isec').style.display=b.value==='secretary'?'':'none';document.getElementById('icl').style.display=b.value==='servant'?'':'none';return}
-  if(b.dataset.a==='attClass'){S.ac=b.value;if(['mycls','mypr'].includes(S.tab))await loadMates();return render()}
   if(b.dataset.a==='satDate'){S.date=b.value||today();await loadAtt();return render()}
   if(b.dataset.a==='prepDate'){S.pd=b.value||today();return render()}
-  if(b.dataset.a==='dutyDate'){S.dd=b.value;return render()}
   if(b.dataset.a==='dutyKind'){const t=document.getElementById('du_t');if(t)t.placeholder=b.value==='lesson'?'اسم الدرس':'المطلوب (مثال: فقرة قصة القديس مار مينا)';return}
   if(b.dataset.a==='dutyCk'){const c=document.getElementById('du_cnt');if(c)c.textContent='اختار الخدام ('+document.querySelectorAll('.duck:checked').length+')';return}
   if(b.dataset.a==='attDate'){S.date=b.value||today();await loadAtt();return render()}
-  if(b.dataset.a==='filter'){S.f=b.value;S.lim=50;return render()}   if(b.dataset.a==='bdc'){S.bdc=b.value;return render()}
   if(b.dataset.a==='annscope'){const x=b.value;const w=document.getElementById('ascw'),c=document.getElementById('aclw');if(w)w.style.display=(x==='section'&&isAdmin())?'block':'none';if(c)c.style.display=x==='class'?'block':'none';return}
   if(b.dataset.a==='msgau'){const x=b.value,sv=document.getElementById('sm_sv'),pa=document.getElementById('sm_pa'),bd=document.getElementById('sm_b'),ti=document.getElementById('sm_t');sv.style.display=x==='servants'?'block':'none';pa.style.display=x==='parents'?'block':'none';const se=document.getElementById('sm_se');if(se)se.style.display=x==='secs'?'block':'none';const t=tplOf(x==='parents'?'parent_msg':'servant_msg'),o=tplOf(x==='parents'?'servant_msg':'parent_msg');if(t&&(!bd.value.trim()||(o&&bd.value===o.body))){bd.value=t.body;ti.value=t.title}return}
   if(b.dataset.a==='scChange'){const e=document.getElementById('ssv');if(e)e.innerHTML=esvOpts(b.value,null);return}
@@ -2352,18 +2567,9 @@ app.addEventListener('change',async e=>{
   if(b.dataset.a==='msgpt'){const x=b.value;for(const [k,id] of [['class','sm_pcw'],['servee','sm_psw'],['one','sm_puw']]){const e=document.getElementById(id);if(e)e.style.display=x===k?'block':'none'}return}
   if(b.dataset.a==='pstf'){S.pstR=b.value;return render()}
   if(b.dataset.a==='psts'){S.pstS=b.value;return render()}
-  if(b.dataset.a==='pc'){S.pc=b.value;return render()}
   if(b.dataset.a==='tkth'){S.tkth=+b.value;return render()}
-  if(b.dataset.a==='th'){S.th=+b.value;return render()}
   if(b.dataset.a==='rday'){S.rdy=S.rdy||{};S.rdy[isMass()?'mass':'meeting']=b.value||today();return render()}
-  if(b.dataset.a==='rc'){S.rc=b.value;return render()}
   if(b.dataset.a==='saDate'){S.sad=b.value||today();return render()}
-  if(b.dataset.a==='spStatus'){S.sps=b.value;return render()}
-  if(b.dataset.a==='spKind'){S.spk=b.value;return render()}
-  if(b.dataset.a==='rd'){S.rd=+b.value;return render()}
-  if(b.dataset.a==='srvfc'){S.sfc=b.value;return render()}
-  if(b.dataset.a==='srvsec'){S.ssec=b.value;return render()}
-  if(b.dataset.a==='stfilter'){S.st=b.value;S.lim=50;return render()}
   if(b.dataset.a==='auditf'){S.af=b.value;return render()}
   if(b.dataset.a==='csvPick'){
     const f=b.files&&b.files[0],cid=document.getElementById('icl2').value;
@@ -2376,22 +2582,9 @@ app.addEventListener('change',async e=>{
     }catch(e){b.value='';return toast(e&&e.message==='NO_DECOMP'?'المتصفح ده قديم على قراءة Excel. حدّثه أو احفظ الملف CSV':'مقدرتش أقرا الملف. اتأكد إنه xlsx سليم أو استخدم النموذج')}
     b.value='';
     if(!m)return toast('الملف فاضي أو مش مقروء');
-    S.imp=m;return render();
+    S.imp=m;S.bs=null;render();return window.scrollTo(0,0);
   }
-  if(b.dataset.a==='sfilter'){S.sf=b.value;S.f='';S.lim=50;return render()}
-  if(b.dataset.a==='role'){
-    if(b.dataset.id===S.p.id&&b.value!=='admin'&&!confirm('هتشيل الأدمن من حسابك. متأكد؟'))return render();
-    let upd={role:b.value};
-    if(b.value==='secretary'){const t=(prompt('قسم أمين الخدمة؟ اكتب: بنين أو بنات')||'').trim();const m={'بنين':'boys','بنات':'girls'}[t];if(!m){toast('لازم تحدد القسم (بنين أو بنات)');return render()}upd.section=m}
-    let cid=null;
-    if(b.value==='servant'&&!S.cs.some(x=>x.servant_id===b.dataset.id)){
-      const cl=S.classes;
-      if(cl.length){const n=prompt('اختار فصل الخادم (اكتب الرقم، أو سيبها فاضية وتربطه بعدين):\n'+cl.map((c,i)=>(i+1)+' - '+cLabel(c)).join('\n'));if(n===null)return render();const c=cl[parseInt(n,10)-1];if(c)cid=c.id}
-    }
-    if(!ok(await sb.from('profiles').update(upd).eq('id',b.dataset.id)))return;
-    if(cid&&!ok(await sb.from('class_servants').insert({servant_id:b.dataset.id,class_id:cid})))return;
-    await load();render();toast('تم');
-  }
+
 });
 try{new MutationObserver(()=>{clearTimeout(S._pht);S._pht=setTimeout(hydratePhotos,120)}).observe(app,{childList:true,subtree:true})}catch(_){}
 document.getElementById('pf').addEventListener('change',async e=>{
@@ -2430,6 +2623,9 @@ app.addEventListener('input',e=>{
   if(!b||!b.dataset||b.dataset.a!=='search')return;
   clearTimeout(S.qt);S.qt=setTimeout(()=>{S.q=b.value;S.lim=50;const l=document.getElementById('sl');if(l)l.innerHTML=svList()},150);
 });
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.p&&(S.bs||S.more)&&leaveOK()){if(S.bs&&S.bs.k==='cls')S.edc=null;S.bs=null;S.more=false;paint()}});
+/* عناصر role=button (زي صف بيفتح شيت) تشتغل بالكيبورد كمان */
+app.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t&&t.getAttribute&&t.getAttribute('role')==='button'&&t.dataset.a){e.preventDefault();t.click()}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 // إشعارات فاتت وإنت قافل التطبيق أو النت كان قاطع: بتتحمّل أول ما ترجع، وبتوصل لحظيًا وإنت فاتح
 let _live=null,_liveUid=null,_busy=false,_rt=false;

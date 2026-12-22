@@ -334,14 +334,14 @@ window.render=function(){
   if(ext)S.tab='notif';
   origRender();
   if(ext)S.tab=ext;
-  const sh=document.querySelector('.sheet');
+  const sh=document.querySelector('.sheet[data-more]');
   if(sh){
     const g=document.createElement('div');
     g.innerHTML='<h4>جديد</h4><div class="sg">'+avail().map(k=>`<button data-a="tab" data-id="${k}" class="${S.tab===k?'on':''}"><i aria-hidden="true">${EXI[k]}</i><span>${EXT[k]}</span></button>`).join('')+'</div>';
     while(g.firstChild)sh.appendChild(g.firstChild);
   }
   if(ext){
-    const m=document.querySelector('main');if(m)m.innerHTML=VIEWS[ext]();
+    const m=document.querySelector('main');if(m)m.innerHTML=(typeof uiHead==='function'?uiHead(EXT[ext]):'')+VIEWS[ext]();
     const nav=document.querySelector('nav.bn');
     if(nav){nav.querySelectorAll('button.on').forEach(x=>x.classList.remove('on'));const mb=nav.querySelector('[data-a="more"]');if(mb)mb.classList.add('on')}
   }
@@ -352,9 +352,17 @@ const origSat=window.vSat;
 window.vSat=function(){
   const h=origSat();
   if(!S.p)return h;
-  if(S.p.role==='admin')return scanCard()+h;
-  if(S.p.role==='secretary')return scanCard()+myQrCard()+h;
-  if(S.p.role==='servant')return myQrCard()+h;
+  const r=S.p.role,scan=r==='admin'||r==='secretary',qr=r==='secretary'||r==='servant';
+  /* النسخة الجديدة فيها أماكن محجوزة: زرار المسح في الهيدر، والكود تحت التبويبات */
+  if(h.includes('<!--sat-x-->')){
+    let o=h;
+    if(scan)o=o.includes('<!--sat-act-->')?o.replace('<!--sat-act-->','<button class="ah-b" data-x="xscan" aria-label="مسح كود خادم">📷 QR</button>'):o.replace('<!--sat-x-->',()=>scanCard()+'<!--sat-x-->');
+    if(qr)o=o.replace('<!--sat-x-->',()=>myQrCard());
+    return o;
+  }
+  if(r==='admin')return scanCard()+h;
+  if(r==='secretary')return scanCard()+myQrCard()+h;
+  if(r==='servant')return myQrCard()+h;
   return h;
 };
 
@@ -362,6 +370,7 @@ window.vSat=function(){
 const origProfile=window.vProfile;
 window.vProfile=function(){
   const h=origProfile();
+  if(h.includes('<!--pf-act-->'))return h.replace('<!--pf-act-->','<button class="ah-b" data-x="pfprint" aria-label="طباعة الملف" title="طباعة الملف">🖨️</button>');
   return h.replace('<button class="s" data-a="pfBack">← رجوع</button>','<button class="s" data-a="pfBack">← رجوع</button> <button class="s on" data-x="pfprint">🖨️ طباعة الملف</button>');
 };
 
@@ -416,11 +425,12 @@ async function qMark(ids,st,note){
 }
 function qDecorate(){
   if(!S.p||S.cards||S.pf||document.getElementById('x_q'))return;
-  const anchor=S.tab==='att'?document.querySelector('main [data-a="scan"]'):S.tab==='sat'&&canManage()?document.querySelector('main input[data-a="satDate"]'):null;
+  const qa=(S.tab==='att'||(S.tab==='sat'&&canManage()))?document.querySelector('main [data-qa]'):null;
+  const anchor=qa||(S.tab==='att'?document.querySelector('main [data-a="scan"]'):S.tab==='sat'&&canManage()?document.querySelector('main input[data-a="satDate"]'):null);
   if(!anchor)return;
-  const card=anchor.closest('.card');if(!card)return;
+  const card=qa||anchor.closest('.card');if(!card)return;
   const d=document.createElement('div');d.className='card';
-  d.innerHTML=`<input id="x_q" type="search" placeholder="🔎 ابحث بالاسم" autocomplete="off" value="${esc(X.q||'')}"><div class="cnt"><span id="x_qc"></span></div><div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="p" id="x_qp" data-x="qPresent" disabled>حاضر</button><button class="s" id="x_qe" data-x="qExcuse" disabled>معتذر</button><button class="s" data-x="qAll">حضّر الكل</button></div>`;
+  d.innerHTML=`<input id="x_q" type="search" placeholder="🔎 ابحث بالاسم" autocomplete="off" value="${esc(X.q||'')}"><div class="cnt"><span id="x_qc"></span></div><div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><button class="p" id="x_qp" data-x="qPresent" disabled>حاضر</button><button class="s" id="x_qe" data-x="qExcuse" disabled>معتذر</button></div>`;
   card.after(d);qApply();
 }
 const _r2=window.render;
@@ -439,7 +449,7 @@ ACT.qExcuse=async()=>{
   const v=qApply(),ids=qIds(v,'excused');if(!X.q)return toast('اكتب جزء من الاسم الأول');
   if(!ids.length)return toast('الكل متسجّل معتذر');
   let note=null;
-  if(isSv()){note=prompt('سبب الاعتذار؟ (مثلاً: مسافر، مريض، امتحان). سيبه فاضي لو مفيش سبب.','مسافر');if(note===null)return;note=note.trim()||null}
+  if(isSv()){note=prompt('سبب الاعتذار؟ (مثلاً: مسافر، مريض، امتحان). سيبه فاضي لو مفيش سبب.','');if(note===null)return;note=note.trim()||null}
   if(ids.length>1&&!confirm('تسجيل '+ids.length+' كمعتذرين؟'))return;qMark(ids,'excused',note)
 };
 ACT.qAll=async()=>{X.q='';const ids=qIds(qRows(),'present');if(ids.length&&!confirm('تسجيل '+ids.length+' كحاضرين؟'))return;qMark(ids,'present')};

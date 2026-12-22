@@ -199,7 +199,7 @@ window.render=function(){
     const on=nav.querySelector('.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
   }
   if(fin){
-    const m=document.querySelector('main');if(m)m.innerHTML=vFin();
+    const m=document.querySelector('main');if(m)m.innerHTML=(typeof uiHead==='function'?uiHead('الحسابات'):'')+vFin();
     if(!F.ld&&!F.busy)boot();
   }
 };

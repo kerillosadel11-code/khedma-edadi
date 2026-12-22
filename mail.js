@@ -195,7 +195,7 @@
   const oLA = window.loadAtt;
   if (oLA) window.loadAtt = async function () { await oLA(); if (!isParent()) { try { await soft(); } catch (_) {} } };
   const oVA = window.vAtt;
-  if (oVA) window.vAtt = function () { return attCard() + oVA(); };
+  if (oVA) window.vAtt = function () { const h = oVA(); return h.includes('<!--att-x-->') ? h.replace('<!--att-x-->', () => attCard()) : attCard() + h; };
 
   /* الضغط على إشعار طلب الاعتذار يفتح «الرسائل ← الوارد» عند الخادم */
   const oGN = window.goNav;

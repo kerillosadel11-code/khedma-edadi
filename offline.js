@@ -2,11 +2,11 @@
    (IndexedDB) وبتتبعت لوحدها لما النت يرجع. لازم يتحمّل بعد app.js. */
 (function(){
 const OLD='kh_offline_q',DBN='kh_offline',ST='kv',KEY='q';
-const NAMES=['kh_mark','kh_mark_excuse','kh_checkin','kh_servant_checkin'];
+const NAMES=['kh_mark','kh_mark_excuse','kh_checkin','kh_servant_checkin','kh_mass_mark'];
 const origRpc=sb.rpc.bind(sb);
 let Q=[],idb=null,syncing=false;
 const netErr=e=>!navigator.onLine||!!(e&&/fetch|network|load failed/i.test(e.message||''));
-const keyOf=(fn,a)=>(fn==='kh_mark'||fn==='kh_mark_excuse')?'att|'+a.p_servee+'|'+a.p_date:fn+'|'+a.p_code+'|'+a.p_date;
+const keyOf=(fn,a)=>(fn==='kh_mark'||fn==='kh_mark_excuse')?'att|'+a.p_servee+'|'+a.p_date:fn==='kh_mass_mark'?'mass|'+a.p_servee+'|'+a.p_date:fn+'|'+a.p_code+'|'+a.p_date;
 
 function openDb(){return new Promise(res=>{try{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>r.result.createObjectStore(ST);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(_){res(null)}})}
 const idbGet=()=>new Promise(res=>{if(!idb)return res(null);try{const q=idb.transaction(ST).objectStore(ST).get(KEY);q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res(null)}catch(_){res(null)}});
@@ -77,6 +77,8 @@ function overlay(){
     if(x.fn==='kh_mark'){id=x.args.p_servee;st=x.args.p_status}
     else if(x.fn==='kh_mark_excuse'){id=x.args.p_servee;st='excused'}
     else if(x.fn==='kh_checkin'){const s=findServee(x.args.p_code);if(s){id=s.id;st='present'}}
+    else if(x.fn==='kh_mass_mark'){/* حضور القداس بقى بيتحفظ أوفلاين هو كمان */
+      const mid=x.args.p_servee,mst=x.args.p_status;S.matt=(S.matt||[]).filter(a=>a.servee_id!==mid);if(mst!=='clear')S.matt.push({servee_id:mid,status:mst,note:x.args.p_note||''});return}
     if(!id)return;
     S.att=S.att.filter(a=>a.servee_id!==id);
     if(st!=='clear')S.att.push({servee_id:id,status:st});
